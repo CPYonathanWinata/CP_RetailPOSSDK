@@ -1,0 +1,62 @@
+﻿<?xml version="1.0" encoding="utf-8"?><Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup><SignAssembly>true</SignAssembly><AssemblyOriginatorKeyFile>..\..\strongnamekey.snk</AssemblyOriginatorKeyFile><WarningLevel>4</WarningLevel><TargetFrameworkVersion>v4.5</TargetFrameworkVersion></PropertyGroup><ItemGroup><Compile Include="..\..\bldver.cs"><Link>Properties\bldver.cs</Link></Compile><Folder Include="Properties\" /><Reference Include="Diagnostics"><HintPath>..\References\Microsoft.Dynamics.Retail.Diagnostics.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference><Reference Include="Diagnostics.Sinks"><HintPath>..\References\Microsoft.Dynamics.Retail.Diagnostics.Sinks.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference><Reference Include="System" /><Reference Include="System.Xml" /><Reference Include="System.Xml.Linq" /></ItemGroup><PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' "><PlatformTarget>AnyCPU</PlatformTarget><DebugSymbols>true</DebugSymbols><DebugType>full</DebugType><Optimize>false</Optimize><OutputPath>..\References\</OutputPath><DefineConstants>DEBUG;TRACE</DefineConstants><ErrorReport>prompt</ErrorReport><WarningLevel>4</WarningLevel></PropertyGroup><PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' "><PlatformTarget>AnyCPU</PlatformTarget><DebugType>pdbonly</DebugType><Optimize>true</Optimize><OutputPath>..\References\</OutputPath><DefineConstants>TRACE</DefineConstants><ErrorReport>prompt</ErrorReport><WarningLevel>4</WarningLevel></PropertyGroup>
+  <PropertyGroup>
+    <ProjectGuid>{F107B461-9DD1-4CF3-9C42-DA874EBAD038}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Microsoft.Dynamics.Commerce.Runtime.DataServices.SqlServer</RootNamespace>
+    <AssemblyName>Microsoft.Dynamics.Commerce.Runtime.DataServices.SqlServer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Xml.Linq" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="DataServices\AddressSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\AffiliationSqlServerDataService.cs" />
+    <Compile Include="DataServices\CurrencySqlServerDataService.cs" />
+    <Compile Include="DataServices\AuditLogSqlServerDataService.cs" />
+    <Compile Include="DataServices\GenericSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\OfflineSyncStats\OfflineSyncStatsDataRequestHandler.cs" />
+    <Compile Include="DataServices\StockCountSqlServerDataService.cs" />
+    <Compile Include="DataServices\ProductAvailabilitySqlServerDataService.cs" />
+    <Compile Include="DataServices\Customer\CustomerSqlServerDatabaseAccessor.cs" />
+    <Compile Include="DatabaseAccessor\SqlServerDatabaseContext.cs" />
+    <Compile Include="DataServices\ChannelDataSqlServerDataService.cs" />
+    <Compile Include="DataServices\EmployeeSqlServerDataService.cs" />
+    <Compile Include="DataServices\BusinessIntelligenceSqlServerDataService.cs" />
+    <Compile Include="DataServices\InventorySqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\NumberSequenceSqlDataService.cs" />
+    <Compile Include="DataServices\LoyaltySqlServerDataService.cs" />
+    <Compile Include="DataServices\OfflineSyncStats\GetOfflineSyncStatsLinesProcedure.cs" />
+    <Compile Include="DataServices\Product\ProductSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\SalesTransaction\GetDiscountLinesProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\GetLoyaltyRewardPointLinesProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\GetSalesLinesProcedure.cs" />
+    <Compile Include="DataServices\ReasonCodes\ReasonCodeSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\SalesTransaction\SalesTransactionSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\Shifts\GetShiftDataProcedure.cs" />
+    <Compile Include="DataServices\ServerOfflineTransactionDataService.cs" />
+    <Compile Include="DataServices\Customer\CustomerSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\PricingSqlDataService.cs" />
+    <Compile Include="DataServices\Shifts\ShiftsSqlDataService.cs" />
+    <Compile Include="DataServices\ShippingSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\TaxSqlServerDataRequestHandler.cs" />
+    <Compile Include="DataServices\TransactionLogSqlServerDataService.cs" />
+    <Compile Include="DataServices\UnitOfMeasure\UnitOfMeasureSqlServerDataRequestHandler.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataAccess.SqlServer"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataAccess.SqlServer.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Data"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Data.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataServices.Messages"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataServices.Messages.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataManagers"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataManagers.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Entities"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Entities.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Framework"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Framework.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+  </ItemGroup>
+  <ItemGroup />
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+</Project>

@@ -1669,26 +1669,67 @@ namespace Microsoft.Dynamics.Retail.Pos.StoreInventoryServices
                             root = doc.Elements("PurchTable").FirstOrDefault();
                             if (root != null)
                             {
-                                APIAccess.APIAccessClass.localExpiredStatusByRecId.Clear(); 
-                                prDocLines = root.Elements("PurchLine").Select<XElement, IPRDocumentLine>(
-                                    (poLine) =>
+                                
+                                APIAccess.APIAccessClass.localExpiredStatusByRecId.Clear();
+                                //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+                                APIAccess.APIAccessClass.localMinExpDaysByRecId.Clear();
+                                //END
+                                //prDocLines = root.Elements("PurchLine").Select<XElement, IPRDocumentLine>(
+                                //    (poLine) =>
+                                //    {
+                                //        IPRDocumentLine poDocumentLine = new PRDocumentLine();
+                                //        poDocumentLine.Parse(poLine);
+
+                                //        //custom to get expiredStatus of item lines - yonathan 11092026
+                                //        string recId = poLine.Attribute("RecId") != null ? poLine.Attribute("RecId").Value : string.Empty;
+                                //        string expStatus = poLine.Attribute("expStatus") != null ? poLine.Attribute("expStatus").Value : string.Empty;
+
+                                //        //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+                                //        int minExpDays = 0;
+                                //        if (poLine.Attribute("CP_MinExpDays") != null)
+                                //        {
+                                //            int.TryParse(poLine.Attribute("CP_MinExpDays").Value, out minExpDays);
+                                //        }
+                                //        if (!string.IsNullOrEmpty(recId))
+                                //        {
+                                //            APIAccess.APIAccessClass.localMinExpDaysByRecId[recId] = minExpDays;
+                                //        }
+                                //        //END
+
+                                       
+
+                                //        return poDocumentLine;
+                                //    }).ToList<IPRDocumentLine>();
+
+                                prDocLines = root.Elements("PurchLine").Select<XElement, IPRDocumentLine>( 
+                                (poLine) =>
+                                {
+                                    IPRDocumentLine poDocumentLine = new PRDocumentLine();
+                                    poDocumentLine.Parse(poLine);
+
+                                    //custom to get expiredStatus of item lines - yonathan 11092026
+                                    string recId = poLine.Attribute("RecId") != null ? poLine.Attribute("RecId").Value : string.Empty;
+                                    string expStatus = poLine.Attribute("expStatus") != null ? poLine.Attribute("expStatus").Value : string.Empty;
+
+                                    if (!string.IsNullOrEmpty(recId))
                                     {
-                                        IPRDocumentLine poDocumentLine = new PRDocumentLine();
-                                        poDocumentLine.Parse(poLine);
+                                        APIAccess.APIAccessClass.localExpiredStatusByRecId[recId] = expStatus;
+                                    }
 
-                                        //custom to get expiredStatus of item lines - yonathan 11092026
-                                        string recId = poLine.Attribute("RecId") != null ? poLine.Attribute("RecId").Value : string.Empty;
-                                        string expStatus = poLine.Attribute("expStatus") != null ? poLine.Attribute("expStatus").Value : string.Empty;
+                                    //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+                                    int minExpDays = 0;
+                                    if (poLine.Attribute("CP_MinExpDays") != null)
+                                    {
+                                        int.TryParse(poLine.Attribute("CP_MinExpDays").Value, out minExpDays);
+                                    }
+                                    if (!string.IsNullOrEmpty(recId))
+                                    {
+                                        APIAccess.APIAccessClass.localMinExpDaysByRecId[recId] = minExpDays;
+                                    }
+                                    //END
 
-                                        if (!string.IsNullOrEmpty(recId))
-                                        {
-                                            APIAccess.APIAccessClass.localExpiredStatusByRecId[recId] = expStatus;
-                                        }
-
-                                        //end
-
-                                        return poDocumentLine;
-                                    }).ToList<IPRDocumentLine>();
+                                    return poDocumentLine;
+                                }).ToList<IPRDocumentLine>();
                             }
                         }
                         else if (prType == PRCountingType.TransferIn || prType == PRCountingType.TransferOut)

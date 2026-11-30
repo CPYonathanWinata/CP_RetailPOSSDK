@@ -124,7 +124,7 @@ namespace Microsoft.Dynamics.Retail.Pos.DiscountTriggers
                 // Set other properties as needed
             };
             retailTransaction.InfoCodeLines.AddLast(infocodeLines);
-            retailTransaction.Comment = "PAYMENTDISCOUNT";
+            retailTransaction.Comment = "BLIBLIDISCOUNT";
 
             //change for production
             //test123123123

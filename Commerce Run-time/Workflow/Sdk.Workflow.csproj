@@ -1,0 +1,233 @@
+﻿<?xml version="1.0" encoding="utf-8"?><Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup><SignAssembly>true</SignAssembly><AssemblyOriginatorKeyFile>..\..\strongnamekey.snk</AssemblyOriginatorKeyFile><Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration><Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform><MinimumVisualStudioVersion>10.0</MinimumVisualStudioVersion><ProjectTypeGuids>{786C830F-07A1-408B-BD7F-6EE04809D6DB};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids><MinimumVisualStudioVersion>10.0</MinimumVisualStudioVersion><TargetFrameworkProfile>Profile78</TargetFrameworkProfile><WarningLevel>4</WarningLevel><TargetFrameworkVersion>v4.5</TargetFrameworkVersion></PropertyGroup><ItemGroup><Compile Include="..\..\bldver.cs"><Link>Properties\bldver.cs</Link></Compile><Folder Include="Properties\" /><Reference Include="Diagnostics"><HintPath>..\References\Microsoft.Dynamics.Retail.Diagnostics.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference><Reference Include="Diagnostics.Sinks"><HintPath>..\References\Microsoft.Dynamics.Retail.Diagnostics.Sinks.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference><Reference Include="System" /><Reference Include="System.Xml" /><Reference Include="System.Xml.Linq" /></ItemGroup><PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' "><PlatformTarget>AnyCPU</PlatformTarget><DebugSymbols>true</DebugSymbols><DebugType>full</DebugType><Optimize>false</Optimize><OutputPath>..\References\</OutputPath><DefineConstants>DEBUG;TRACE</DefineConstants><ErrorReport>prompt</ErrorReport><WarningLevel>4</WarningLevel></PropertyGroup><PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' "><PlatformTarget>AnyCPU</PlatformTarget><DebugType>pdbonly</DebugType><Optimize>true</Optimize><OutputPath>..\References\</OutputPath><DefineConstants>TRACE</DefineConstants><ErrorReport>prompt</ErrorReport><WarningLevel>4</WarningLevel></PropertyGroup>
+  <PropertyGroup>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{85BA5B1B-AC17-4EAB-BCE1-D0E4F5EF4D73}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Microsoft.Dynamics.Commerce.Runtime.Workflow</RootNamespace>
+    <AssemblyName>Microsoft.Dynamics.Commerce.Runtime.Workflow</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Framework"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Framework.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Entities"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Entities.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Messages"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Messages.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Services.Messages"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Services.Messages.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataManagers"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataManagers.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataServices.Messages"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataServices.Messages.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Data"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Data.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Services\SalesOrder\ReceiptMaskFiller.cs">
+      <Link>Channels\ReceiptMaskFiller.cs</Link>
+    </Compile>
+    <Compile Include="Affiliation\GetAffiliationsRequestHandler.cs" />
+    <Compile Include="Channels\ChangeShiftStatusRequestHandler.cs" />
+    <Compile Include="Channels\DeleteShiftRequestHandler.cs" />
+    <Compile Include="Customers\GetOrderHistoryRequestHandler.cs" />
+    <Compile Include="Merchandising\GetIndependentPriceDiscountRequestHandler.cs" />
+    <Compile Include="OfflineSyncStats\GetOfflineSyncStatsRequestHandler.cs" />
+    <Compile Include="Provisioning\ChangeDatabaseConnectionRequestHandler.cs" />
+    <Compile Include="Channels\GetDefaultChannelRequestHandler.cs" />
+    <Compile Include="Channels\GetSalesTaxGroupsRequestHandler.cs" />
+    <Compile Include="Channels\ShiftCalculator.cs" />
+    <Compile Include="Channels\SearchStoreRequestHandler.cs" />
+    <Compile Include="Customers\CustomerSearchRequestHandler.cs" />
+    <Compile Include="Customers\GetCustomerBalanceRequestHandler.cs" />
+    <Compile Include="Inventory\GetPurchaseOrderRequestHandler.cs" />
+    <Compile Include="Inventory\GetTransferOrderRequestHandler.cs" />
+    <Compile Include="Layout\ButtonGrid\GetButtonGridsByIdsRequestHandler.cs" />
+    <Compile Include="Inventory\SaveTransferOrderRequestHandler.cs" />
+    <Compile Include="Customers\CompleteAccountActivationRequestHandler.cs" />
+    <Compile Include="Customers\SendCustomerAccountActivationEmailRequestHandler.cs" />
+    <Compile Include="Customers\ValidateAccountActivationRequestRequestHandler.cs" />
+    <Compile Include="Layout\ButtonGrid\GetButtonGridByIdRequestHandler.cs" />
+    <Compile Include="Layout\ButtonGrid\GetButtonGridsRequestHandler.cs" />
+    <Compile Include="ChannelProductAvailability\ChannelAvailabilityHelper.cs" />
+    <Compile Include="ChannelProductAvailability\GetItemAvailableQuantitiesRequestHandler.cs" />
+    <Compile Include="ChannelProductAvailability\GetListingAvailableQuantitiesRequestHandler.cs" />
+    <Compile Include="ChannelProductAvailability\GetStoresRequestHandler.cs" />
+    <Compile Include="ChannelProductAvailability\ItemAvailabilityByQuantityDescendingComparer.cs" />
+    <Compile Include="Channels\GetStoresRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelConfigurationRequestHandler.cs" />
+    <Compile Include="Channels\DownloadDataSetRequestHandler.cs" />
+    <Compile Include="Channels\GetAvailableShiftsRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelCashDeclarationRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelCurrencyRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelProfileByChannelIdRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelTaxOverridesRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelTenderTypesRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelAttributesRequestHandler.cs" />
+    <Compile Include="Channels\GetCurrenciesRequestHandler.cs" />
+    <Compile Include="Channels\GetDirectChildCategoriesRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelProductAttributesRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelCategoryAttributeRequestHandler.cs" />
+    <Compile Include="ChannelProductAvailability\GetItemAvailabilitiesRequestHandler.cs" />
+    <Compile Include="Channels\CreateShiftRequestHandler.cs" />
+    <Compile Include="Channels\GetShiftRequestHandler.cs" />
+    <Compile Include="Channels\GetSupportedLanguagesRequestHandler.cs" />
+    <Compile Include="Channels\GetUnitsOfMeasureRequestHandler.cs" />
+    <Compile Include="DeviceConfiguration\GetDeviceConfigurationRequestHandler.cs" />
+    <Compile Include="Employee\EmployeeTimeRegistrationRequestHandler.cs" />
+    <Compile Include="Employee\EmployeeTimeRegistrationWorkflowHelper.cs" />
+    <Compile Include="HardwareProfile\GetHardwareProfileRequestHandler.cs" />
+    <Compile Include="Inventory\PriceCheckRequestHandler.cs" />
+    <Compile Include="Layout\GetTillLayoutRequestHandler.cs" />
+    <Compile Include="Loyalty\GetLoyaltyCardTransactionsRequestHandler.cs" />
+    <Compile Include="Loyalty\GetLoyaltyCardStatusRequestHandler.cs" />
+    <Compile Include="KitOperation\SaveKitTransactionRequestHandler.cs" />
+    <Compile Include="Loyalty\GetCustomerLoyaltyCardsRequestHandler.cs" />
+    <Compile Include="Merchandising\BeginReadChangedProductsRequestHandler.cs" />
+    <Compile Include="Merchandising\EndReadChangedProductsRequestHandler.cs" />
+    <Compile Include="Merchandising\GetActiveProductPriceRequestHandler.cs" />
+    <Compile Include="Merchandising\GetProductCatalogsRequestHandler.cs" />
+    <Compile Include="Merchandising\VerifyProductExistenceRequestHandler.cs" />
+    <Compile Include="Orders\AccountDepositHelper.cs" />
+    <Compile Include="Orders\AddOrRemoveDiscountCodesRequestHandler.cs" />
+    <Compile Include="OfflineDatabase\GetLatestOfflineDatabaseChunksRequestHandler.cs" />
+    <Compile Include="OfflineDatabase\GetOfflineDatabaseChunkRequestHandler.cs" />
+    <Compile Include="OfflineTransactionManagement\GetOfflineTransactionCountRequestHandler.cs" />
+    <Compile Include="OfflineTransactionManagement\GetOfflineTransactionIdsRequestHandler.cs" />
+    <Compile Include="OfflineTransactionManagement\GetOfflineTransactionsRequestHandler.cs" />
+    <Compile Include="OfflineTransactionManagement\PurgeOfflineTransactionsRequestHandler.cs" />
+    <Compile Include="OfflineTransactionManagement\SaveOfflineTransactionsRequestHandler.cs" />
+    <Compile Include="Orders\CancelOrderRequestHandler.cs" />
+    <Compile Include="Orders\GetReturnOrderReasonCodesRequestHandler.cs" />
+    <Compile Include="Orders\GetXAndZReportReceiptRequestHandler.cs" />
+    <Compile Include="Orders\GiftCardWorkflowHelper.cs" />
+    <Compile Include="Orders\RecalculateOrderRequestHandler.cs" />
+    <Compile Include="Orders\RecallSalesInvoiceRequestHandler.cs" />
+    <Compile Include="Orders\GetProductsInCartRequestHandler.cs" />
+    <Compile Include="Orders\IssueOrAddToGiftCardRequestHandler.cs" />
+    <Compile Include="Orders\PickAndPackOrderRequestHandler.cs" />
+    <Compile Include="Orders\GetCreditMemoRequestHandler.cs" />
+    <Compile Include="Orders\GetGiftCardRequestHandler.cs" />
+    <Compile Include="Merchandising\SaveCommerceListRequestHandler.cs" />
+    <Compile Include="Orders\PickupAtStoreRequestHandler.cs" />
+    <Compile Include="Merchandising\GetChangedProductsRequestHandler.cs" />
+    <Compile Include="Merchandising\SearchProductsRequestHandler.cs" />
+    <Compile Include="Orders\GetInvoiceRequestHandler.cs" />
+    <Compile Include="Orders\ResumeCartRequestHandler.cs" />
+    <Compile Include="Orders\SalesTaxOverrideHelper.cs" />
+    <Compile Include="Orders\SuspendCartRequestHandler.cs" />
+    <Compile Include="Orders\TransferCartRequestHandler.cs" />
+    <Compile Include="Orders\ValidateTenderLineForAddRequestHandler.cs" />
+    <Compile Include="Security\AssignExtendedLogOnRequestHandler.cs" />
+    <Compile Include="Security\UnAssignExtendedLogOnRequestHandler.cs" />
+    <Compile Include="Security\UnlockRegisterRequestHandler.cs" />
+    <Compile Include="Security\UserChangePasswordRequestHandler.cs" />
+    <Compile Include="Security\UserResetPasswordRequestHandler.cs" />
+    <Compile Include="Security\ValidateHardwareStationTokenRequestHandler.cs" />
+    <Compile Include="Security\CreateHardwareStationTokenRequestHandler.cs" />
+    <Compile Include="Security\DeactivateDeviceRequestHandler.cs" />
+    <Compile Include="Security\CheckAccessRequestHandler.cs" />
+    <Compile Include="Security\UserAuthenticationRequestHandler.cs" />
+    <Compile Include="Security\UserAuthenticationRenewalRequestHandler.cs" />
+    <Compile Include="Inventory\SavePurchaseOrderRequestHandler.cs" />
+    <Compile Include="Employee\GetAllStoreEmployeesRequestHandler.cs" />
+    <Compile Include="Inventory\GetPickingListRequestHandler.cs" />
+    <Compile Include="Inventory\SavePickingListRequestHandler.cs" />
+    <Compile Include="ShiftDataDataServiceHelper.cs" />
+    <Compile Include="Shipping\GetDeliveryPreferencesRequestHandler.cs" />
+    <Compile Include="StoreOperation\GetIncomeExpenseAccountsRequestHandler.cs" />
+    <Compile Include="StoreOperation\GetStoreOperationRequestHandler.cs" />
+    <Compile Include="StoreOperation\GetStoresByEmployeeRequestHandler.cs" />
+    <Compile Include="Channels\NumberSequenceRequestHandler.cs" />
+    <Compile Include="StoreOperation\ResumeShiftRequestHandler.cs" />
+    <Compile Include="StoreOperation\SaveStoreOperationRequestHandler.cs" />
+    <Compile Include="Channels\SetChannelPropertiesRequestHandler.cs" />
+    <Compile Include="Channels\ShiftTransitionHelper.cs" />
+    <Compile Include="Channels\UpdateOnlineChannelPublishStatusRequestHandler.cs" />
+    <Compile Include="Channels\GetOnlineChannelRequestHandler.cs" />
+    <Compile Include="Channels\GetCurrentChannelRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelProductAttributeRequestHandler.cs" />
+    <Compile Include="Channels\GetChannelCategoryHierarchyRequestHandler.cs" />
+    <Compile Include="Channels\TransferShiftRequestHandler.cs" />
+    <Compile Include="Customers\GetCustomerGroupsRequestHandler.cs" />
+    <Compile Include="Customers\SendCustomerEmailRequestHandler.cs" />
+    <Compile Include="Customers\CustomerHelper.cs" />
+    <Compile Include="GlobalSuppressions.cs" />
+    <Compile Include="Inventory\CreateStockCountRequestHandler.cs" />
+    <Compile Include="Inventory\DeleteStockCountRequestHandler.cs" />
+    <Compile Include="Inventory\GetStockCountRequestHandler.cs" />
+    <Compile Include="Inventory\SaveStockCountRequestHandler.cs" />
+    <Compile Include="Inventory\SyncStockCountRequestHandler.cs" />
+    <Compile Include="LocalizedString\GetLocalizedStringsRequestHandler.cs" />
+    <Compile Include="Merchandising\ApplyListingPublishingStatusRequestHandler.cs" />
+    <Compile Include="Merchandising\GetCardTypeRequestHandler.cs" />
+    <Compile Include="Merchandising\GetNextBatchListingPublishStatusesHandler.cs" />
+    <Compile Include="Merchandising\GetListingPublishStatusesHandler.cs" />
+    <Compile Include="Merchandising\GetItemByIdRequestHandler.cs" />
+    <Compile Include="Loyalty\IssueLoyaltyCardRequestHandler.cs" />
+    <Compile Include="Customers\CreateCustomerRequestHandler.cs" />
+    <Compile Include="Customers\GetCustomersRequestHandler.cs" />
+    <Compile Include="Customers\UpdateCustomerRequestHandler.cs" />
+    <Compile Include="Merchandising\ProcessBarCodeRequestHandler.cs" />
+    <Compile Include="Orders\ProcessBarcodeTypeRequestHandler.cs" />
+    <Compile Include="Orders\SaveCustomerOrderRequestHandler.cs" />
+    <Compile Include="Orders\RecallCustomerOrderRequestHandler.cs" />
+    <Compile Include="Orders\CustomerOrderWorkflowHelper.cs" />
+    <Compile Include="Orders\GetAllDeliveryOptionsRequestHandler.cs" />
+    <Compile Include="Channels\GetAddressRequestHandler.cs" />
+    <Compile Include="Orders\GetOrdersRequestHandler.cs" />
+    <Compile Include="Orders\GetPromotionsRequestHandler.cs" />
+    <Compile Include="Orders\GetReasonCodesRequestHandler.cs" />
+    <Compile Include="Orders\CalculateChargesRequestHandler.cs" />
+    <Compile Include="Orders\GetItemBarcodesByIdRequestHandler.cs" />
+    <Compile Include="Orders\GetReceiptRequestHandler.cs" />
+    <Compile Include="Merchandising\GetCommerceListRequestHandler.cs" />
+    <Compile Include="Orders\ReasonCodesWorkflowHelper.cs" />
+    <Compile Include="Orders\SaveCartLinesRequestHandler.cs" />
+    <Compile Include="Orders\SaveReasonCodeLineRequestHandler.cs" />
+    <Compile Include="Orders\SaveTenderLineRequestHandler.cs" />
+    <Compile Include="Orders\CartWorkflowHelper.cs" />
+    <Compile Include="Orders\GetDiscountCodesRequestHandler.cs" />
+    <Compile Include="Orders\SalesTaxGroupPicker.cs" />
+    <Compile Include="Orders\SaveVoidTransactionRequestHandler.cs" />
+    <Compile Include="Orders\SubmitSalesTransactionRequestHandler.cs" />
+    <Compile Include="Orders\DeleteCartRequestHandler.cs" />
+    <Compile Include="Orders\GetCartRequestHandler.cs" />
+    <Compile Include="Orders\ItemAvailabityHelper.cs" />
+    <Compile Include="Orders\OrderWorkflowHelper.cs" />
+    <Compile Include="Orders\SaveCartRequestHandler.cs" />
+    <Compile Include="Orders\SubmitOrderRequestHandler.cs" />
+    <Compile Include="Orders\GetSupportedCardTypesRequestHandler.cs" />
+    <Compile Include="Orders\UploadOrderRequestHandler.cs" />
+    <Compile Include="Reports\GetSupportedReportsRequestHandler.cs" />
+    <Compile Include="Reports\GetReportDataRequestHandler.cs" />
+    <Compile Include="RequestHandler\PipelineRequestHandler.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="RequestHandler\WorkflowRequestHandler.cs" />
+    <Compile Include="Security\AuthenticateDevicePartialRequestHandler.cs" />
+    <Compile Include="Security\AuthenticationHelper.cs" />
+    <Compile Include="Security\DeviceActivationRequestHandler.cs" />
+    <Compile Include="Security\GetEmployeePermissionRequestHandler.cs" />
+    <Compile Include="Security\GetAvailableStoresRequestHandler.cs" />
+    <Compile Include="Security\GetOperationPermissionRequestHandler.cs" />
+    <Compile Include="Security\UserLogOffRequestHandler.cs" />
+    <Compile Include="Shipping\SaveShipmentPublishingStatusRequestHandler.cs" />
+    <Compile Include="Shipping\GetShipmentPublishingStatusRequestHandler.cs" />
+    <Compile Include="Shipping\GetShipmentLineMappingRequestHandler.cs" />
+    <Compile Include="Shipping\GetShipmentsBatchRequestHandler.cs" />
+    <Compile Include="Shipping\GetWarehouseDetailsRequestHandler.cs" />
+    <Compile Include="Shipping\GetLineDeliveryOptionsRequestHandler.cs" />
+    <Compile Include="Shipping\GetItemDimensionsRequestHandler.cs" />
+    <Compile Include="Shipping\GetProductDeliveryOptionsRequestHandler.cs" />
+    <Compile Include="Shipping\GetShipmentsRequestHandler.cs" />
+    <Compile Include="ChannelProductAvailability\GetStoreProductAvailabilityRequestHandler.cs" />
+    <Compile Include="Orders\GetDeliveryOptionsRequestHandler.cs" />
+    <Compile Include="Shipping\ShippingHelper.cs" />
+    <Compile Include="Resources.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Include="StoreOperation\SearchJournalTransactionsRequestHandler.cs" />
+    <Compile Include="StoreOperation\UseExistingShiftRequestHandler.cs" />
+    <EmbeddedResource Include="Resources.resx">
+      <Generator>ResXFileCodeGenerator</Generator>
+      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup />
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" Condition="'$(ProjectTypeGuids.Contains(786C830F-07A1-408B-BD7F-6EE04809D6DB))' == 'false'" /><Import Project="$(MSBuildExtensionsPath32)\Microsoft\Portable\$(TargetFrameworkVersion)\Microsoft.Portable.CSharp.targets" Condition="'$(ProjectTypeGuids.Contains(786C830F-07A1-408B-BD7F-6EE04809D6DB))' == 'true'" />
+</Project>

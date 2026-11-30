@@ -758,90 +758,149 @@ namespace Microsoft.Dynamics.Retail.Pos.BlankOperations.CPIBLIBLIORDERS
                         //use blank operation to store the items.
                         try
                         {
+                            //OLD 27112026
+                            //foreach (DataGridViewRow row in dgvOrderItems.Rows)
+                            //{
+                            //    if (!row.IsNewRow) // hindari baris kosong terakhir
+                            //    {
+                            //        // Contoh ambil value dari kolom "ItemId" dan "Quantity"
+                            //        string itemId = row.Cells["itemid"].Value.ToString();
+                            //        decimal quantity = Convert.ToDecimal(row.Cells["qty"].Value);
+
+
+                            //        RetailTransaction blibliPosTransactionLocal = BlankOperations.blibliPosTransaction as RetailTransaction;
+                            //        BlankOperations.itemIdToAdd = itemId;
+                            //        BlankOperations.quantityToAdd = quantity;
+
+
+                            //        applicationLoc.RunOperation(PosisOperations.BlankOperation, "BliBliTransaction", blibliPosTransactionLocal);
+                            //    }
+
+
+
+
+                            //    RetailTransaction blibliPosTransaction = BlankOperations.blibliPosTransaction as RetailTransaction;
+
+
+                            //    //Disable Cust Disc 06082025 - Yonathan
+
+                            //    int indexLines = 0;
+
+                            //    string isB2bCust = APIAccess.APIAccessClass.isB2b;
+                            //    string priceGroup = APIAccess.APIAccessClass.priceGroup;//.ToString();
+                            //    string lineDiscGroup = APIAccess.APIAccessClass.lineDiscGroup;//.ToString();
+
+
+
+
+
+                            //    blibliPosTransaction.CalcTotals();
+                            //    blibliPosTransaction.Save();
+
+                            //    BlankOperations.blibliPosTransactionDisc = blibliPosTransaction;
+
+
+                            //    RetailTransaction transaction = posTransaction as RetailTransaction;
+                            //    var application = PosApplication.Instance as IApplication;
+
+
+
+                            //    transaction = blibliPosTransaction; // (RetailTransaction)BlankOperations.grabPosTransactionDisc; 
+                            //    transaction.Comment = lblOrderNo.Text.ToString();
+                            //    //applicationLoc.BusinessLogic.ItemSystem.CalculatePriceTaxDiscount(transaction);
+                            //    transaction.CalcTotals();
+                            //    transaction.Save();
+                            //    suspendTrans =  application.RunOperation(PosisOperations.SuspendTransaction, 1, transaction);
+                                
+                            //}
+
+                            //START CUSTOM CPPROMODISCNEW - YONATHAN  27112026
+                            // 1. always start from a fresh transaction (the static was never reset, so the last order's object was reused)
+                            BlankOperations.blibliPosTransaction = null;
+
+                            // 2. the loop only adds items
                             foreach (DataGridViewRow row in dgvOrderItems.Rows)
                             {
-                                if (!row.IsNewRow) // hindari baris kosong terakhir
-                                {
-                                    // Contoh ambil value dari kolom "ItemId" dan "Quantity"
-                                    string itemId = row.Cells["itemid"].Value.ToString();
-                                    decimal quantity = Convert.ToDecimal(row.Cells["qty"].Value);
+                                if (row.IsNewRow) continue;
 
+                                BlankOperations.itemIdToAdd = row.Cells["itemid"].Value.ToString();
+                                BlankOperations.quantityToAdd = Convert.ToDecimal(row.Cells["qty"].Value);
 
-                                    RetailTransaction blibliPosTransactionLocal = BlankOperations.blibliPosTransaction as RetailTransaction;
-                                    BlankOperations.itemIdToAdd = itemId;
-                                    BlankOperations.quantityToAdd = quantity;
-
-
-                                    applicationLoc.RunOperation(PosisOperations.BlankOperation, "BliBliTransaction", blibliPosTransactionLocal);
-                                }
-
-
-
-
-                                RetailTransaction blibliPosTransaction = BlankOperations.blibliPosTransaction as RetailTransaction;
-
-
-                                //Disable Cust Disc 06082025 - Yonathan
-
-                                int indexLines = 0;
-
-                                string isB2bCust = APIAccess.APIAccessClass.isB2b;
-                                string priceGroup = APIAccess.APIAccessClass.priceGroup;//.ToString();
-                                string lineDiscGroup = APIAccess.APIAccessClass.lineDiscGroup;//.ToString();
-
-
-
-
-
-                                blibliPosTransaction.CalcTotals();
-                                blibliPosTransaction.Save();
-
-                                BlankOperations.blibliPosTransactionDisc = blibliPosTransaction;
-
-
-                                RetailTransaction transaction = posTransaction as RetailTransaction;
-                                var application = PosApplication.Instance as IApplication;
-
-
-
-                                transaction = blibliPosTransaction; // (RetailTransaction)BlankOperations.grabPosTransactionDisc; 
-                                transaction.Comment = lblOrderNo.Text.ToString();
-                                //applicationLoc.BusinessLogic.ItemSystem.CalculatePriceTaxDiscount(transaction);
-                                transaction.CalcTotals();
-                                transaction.Save();
-                                suspendTrans =  application.RunOperation(PosisOperations.SuspendTransaction, 1, transaction);
-                                
+                                applicationLoc.RunOperation(PosisOperations.BlankOperation, "BliBliTransaction", BlankOperations.blibliPosTransaction);
                             }
 
-                            
+                            RetailTransaction blibliTrans = BlankOperations.blibliPosTransaction as RetailTransaction;
+                            if (blibliTrans == null)
+                            {
+                                MessageBox.Show("Gagal membuat transaksi Blibli.\nHubungi IT.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                return;
+                            }
+
+                            // 3. POS quantities must match the Blibli order before anything is saved or sent
+                            foreach (var apiItem in orderList.Where(o => o.product != null).SelectMany(o => o.product))
+                            {
+                                decimal posQty = blibliTrans.SaleItems.Where(s => s.ItemId == apiItem.sellerSku).Sum(s => s.Quantity);
+                                if (posQty != apiItem.quantity)
+                                {
+                                    MessageBox.Show(string.Format("Qty tidak sesuai untuk item {0}: Blibli {1}, POS {2}.\nProses dibatalkan, hubungi IT.",
+                                        apiItem.sellerSku, apiItem.quantity, posQty), "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    BlankOperations.blibliPosTransaction = null;
+                                    return;
+                                }
+                            }
+
+                            // 4. save and suspend ONCE, after all items are added
+                            blibliTrans.Comment = lblOrderNo.Text;
+                            blibliTrans.CalcTotals();
+                            blibliTrans.Save();
+                            BlankOperations.blibliPosTransactionDisc = blibliTrans;
+
+                            string suspendedId = blibliTrans.TransactionId;
+                            suspendTrans = applicationLoc.RunOperation(PosisOperations.SuspendTransaction, 1, blibliTrans);
+                            BlankOperations.blibliPosTransaction = null;   // reset after suspend
+
+                            // 5. verify the suspend really reached crt.SALESTRANSACTION before calling the Blibli API
+                            bool suspendSaved = false;
+                            SqlConnection checkConn = LSRetailPosis.Settings.ApplicationSettings.Database.LocalConnection;
+                            try
+                            {
+                                if (checkConn.State != ConnectionState.Open) checkConn.Open();
+                                using (SqlCommand cmd = new SqlCommand(@"SELECT COUNT(1) FROM [crt].[SALESTRANSACTION]
+                                    WHERE TRANSACTIONID = @id AND COMMENT = @comment AND DELETEDDATETIME IS NULL", checkConn))
+                                {
+                                    cmd.Parameters.AddWithValue("@id", suspendedId);
+                                    cmd.Parameters.AddWithValue("@comment", lblOrderNo.Text);
+                                    suspendSaved = Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                                }
+                            }
+                            finally
+                            {
+                                if (checkConn.State != ConnectionState.Closed) checkConn.Close();
+                            }
+
+                            if (!suspendSaved)
+                            {
+                                MessageBox.Show("Transaksi gagal disuspend.\nPesanan Blibli belum diproses. Hubungi IT.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                return;
+                            }
+                            //END
+
+
+                            // ---- unchanged from here ----
                             RetailTransaction child = (RetailTransaction)suspendTrans;
 
-                            
-                            
-                             //if exist, then proceed to API blibli
                             if (child.EntryStatus == PosTransaction.TransactionStatus.OnHold)
                             {
-
-                                //application.RunOperation(PosisOperations.DisplayTotal, "");
                                 int tryCount = 0;
-
                                 do
                                 {
                                     error = createPackage();
-
                                     if (error == false)
                                     {
                                         error2 = fulfillOrder(packageId);
-                                        //this.Close();//continue to suspend
 
-
-                                        MessageBox.Show(
-                                            "Order sudah diambil.\nSilakan siapkan barang dan tunggu driver, baru lanjutkan finalisasi pesanan",
-                                            "Info",
-                                            MessageBoxButtons.OK,
-                                            MessageBoxIcon.Information
-                                        );
-                                        //MessageBox.Show("Order sudah diambil.\nSilakan siapkan barang dan tunggu driver, baru lanjutkan finalisasi pesanan");
+                                        MessageBox.Show("Order sudah diambil.\nSilakan siapkan barang dan tunggu driver, baru lanjutkan finalisasi pesanan",
+                                            "Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
                                         POSFormsManager.ShowPOSStatusPanelText("Blibli order telah diambil. Siapkan pesanan.");
 
                                         APIAccess.APIAccessClass.blibliOrderIdLong = "";
@@ -849,27 +908,79 @@ namespace Microsoft.Dynamics.Retail.Pos.BlankOperations.CPIBLIBLIORDERS
 
                                         this.DialogResult = DialogResult.OK;
                                         this.Close();
-
                                         break;
                                     }
                                     else
                                     {
                                         tryCount++;
                                     }
-
                                 }
                                 while (tryCount < 3);
                             }
                             else
                             {
-                                MessageBox.Show(
-                                    "Gagal proses transaksi Blibli.\nHubungi IT untuk cek permission suspend transaksi.",
-                                    "Error",
-                                    MessageBoxButtons.OK,
-                                    MessageBoxIcon.Warning
-                                );
-                               
+                                MessageBox.Show("Gagal proses transaksi Blibli.\nHubungi IT untuk cek permission suspend transaksi.",
+                                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                             }
+
+                            //OLD 27112026
+
+                            //RetailTransaction child = (RetailTransaction)suspendTrans;
+
+                            
+                            
+                            // //if exist, then proceed to API blibli
+                            //if (child.EntryStatus == PosTransaction.TransactionStatus.OnHold)
+                            //{
+
+                            //    //application.RunOperation(PosisOperations.DisplayTotal, "");
+                            //    int tryCount = 0;
+
+                            //    do
+                            //    {
+                            //        error = createPackage();
+
+                            //        if (error == false)
+                            //        {
+                            //            error2 = fulfillOrder(packageId);
+                            //            //this.Close();//continue to suspend
+
+
+                            //            MessageBox.Show(
+                            //                "Order sudah diambil.\nSilakan siapkan barang dan tunggu driver, baru lanjutkan finalisasi pesanan",
+                            //                "Info",
+                            //                MessageBoxButtons.OK,
+                            //                MessageBoxIcon.Information
+                            //            );
+                            //            //MessageBox.Show("Order sudah diambil.\nSilakan siapkan barang dan tunggu driver, baru lanjutkan finalisasi pesanan");
+                            //            POSFormsManager.ShowPOSStatusPanelText("Blibli order telah diambil. Siapkan pesanan.");
+
+                            //            APIAccess.APIAccessClass.blibliOrderIdLong = "";
+                            //            APIAccess.APIAccessClass.blibliOrderState = "";
+
+                            //            this.DialogResult = DialogResult.OK;
+                            //            this.Close();
+
+                            //            break;
+                            //        }
+                            //        else
+                            //        {
+                            //            tryCount++;
+                            //        }
+
+                            //    }
+                            //    while (tryCount < 3);
+                            //}
+                            //else
+                            //{
+                            //    MessageBox.Show(
+                            //        "Gagal proses transaksi Blibli.\nHubungi IT untuk cek permission suspend transaksi.",
+                            //        "Error",
+                            //        MessageBoxButtons.OK,
+                            //        MessageBoxIcon.Warning
+                            //    );
+                               
+                            //}
                                
                         }
                         catch (Exception ex)

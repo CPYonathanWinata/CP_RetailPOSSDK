@@ -1,0 +1,179 @@
+﻿<Activity mc:Ignorable="sads sap" x:Class="Microsoft.Dynamics.Commerce.Runtime.WorkflowFoundation.Activities.CalculateTotals"
+  xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities"
+ xmlns:local="clr-namespace:Microsoft.Dynamics.Commerce.Runtime.WorkflowFoundation.Activities"
+ xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+ xmlns:mdcr1="clr-namespace:Microsoft.Dynamics.Commerce.Runtime;assembly=Microsoft.Dynamics.Commerce.Runtime.Entities"
+ xmlns:mdcr2="clr-namespace:Microsoft.Dynamics.Commerce.Runtime;assembly=Microsoft.Dynamics.Commerce.Runtime.Framework"
+ xmlns:mdcrd="clr-namespace:Microsoft.Dynamics.Commerce.Runtime.DataModel;assembly=Microsoft.Dynamics.Commerce.Runtime.Entities"
+ xmlns:mdcrd2="clr-namespace:Microsoft.Dynamics.Commerce.Runtime.Data;assembly=Microsoft.Dynamics.Commerce.Runtime.DataManagers"
+ xmlns:mdcrsm="clr-namespace:Microsoft.Dynamics.Commerce.Runtime.Services.Messages;assembly=Microsoft.Dynamics.Commerce.Runtime.Services.Messages"
+ xmlns:mv="clr-namespace:Microsoft.VisualBasic;assembly=System"
+ xmlns:mva="clr-namespace:Microsoft.VisualBasic.Activities;assembly=System.Activities"
+ xmlns:s4="clr-namespace:System;assembly=System.ComponentModel.Composition"
+ xmlns:s5="clr-namespace:System;assembly=System.ServiceModel"
+ xmlns:sa="clr-namespace:System.Activities;assembly=System.Activities"
+ xmlns:sad="clr-namespace:System.Activities.Debugger;assembly=System.Activities"
+ xmlns:sads="http://schemas.microsoft.com/netfx/2010/xaml/activities/debugger"
+ xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation"
+ xmlns:scd="clr-namespace:System.ComponentModel.DataAnnotations;assembly=System.ComponentModel.DataAnnotations"
+ xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System"
+ xmlns:scg1="clr-namespace:System.Collections.Generic;assembly=System.ServiceModel"
+ xmlns:scg2="clr-namespace:System.Collections.Generic;assembly=System.Core"
+ xmlns:scg3="clr-namespace:System.Collections.Generic;assembly=mscorlib"
+ xmlns:sd="clr-namespace:System.Data;assembly=System.Data"
+ xmlns:sl="clr-namespace:System.Linq;assembly=System.Core"
+ xmlns:sr="clr-namespace:System.Runtime;assembly=System.Runtime"
+ xmlns:srs="clr-namespace:System.Runtime.Serialization;assembly=System.Runtime.Serialization"
+ xmlns:srs1="clr-namespace:System.Runtime.Serialization;assembly=mscorlib"
+ xmlns:st="clr-namespace:System.Text;assembly=mscorlib"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property Name="Mode" Type="InArgument(mdcrd:CalculationModes)">
+      <x:Property.Attributes>
+        <RequiredArgumentAttribute />
+      </x:Property.Attributes>
+    </x:Property>
+    <x:Property Name="Context" Type="InArgument(mdcr2:RequestContext)">
+      <x:Property.Attributes>
+        <RequiredArgumentAttribute />
+      </x:Property.Attributes>
+    </x:Property>
+    <x:Property Name="Transaction" Type="OutArgument(mdcrd:SalesTransaction)" />
+  </x:Members>
+  <sap:VirtualizedContainerService.HintSize>673,2955</sap:VirtualizedContainerService.HintSize>
+  <mva:VisualBasic.Settings>Assembly references and imported namespaces for internal implementation</mva:VisualBasic.Settings>
+  <Sequence sap:VirtualizedContainerService.HintSize="633,2875">
+    <sap:WorkflowViewStateService.ViewState>
+      <scg3:Dictionary x:TypeArguments="x:String, x:Object">
+        <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+      </scg3:Dictionary>
+    </sap:WorkflowViewStateService.ViewState>
+    <local:ThrowIfNull ArgumentName="ServiceRequestContext" sap:VirtualizedContainerService.HintSize="611,22" ObjectToValidate="[Context]" />
+    <If Condition="[Mode.HasFlag(CalculationModes.None) = False]" sap:VirtualizedContainerService.HintSize="611,2590">
+      <If.Else>
+        <Sequence sap:VirtualizedContainerService.HintSize="486,2447">
+          <sap:WorkflowViewStateService.ViewState>
+            <scg3:Dictionary x:TypeArguments="x:String, x:Object">
+              <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+            </scg3:Dictionary>
+          </sap:WorkflowViewStateService.ViewState>
+          <If Condition="[Mode.HasFlag(CalculationModes.Prices)]" sap:VirtualizedContainerService.HintSize="464,388">
+            <If.Then>
+              <Sequence sap:VirtualizedContainerService.HintSize="264,245">
+                <Sequence.Variables>
+                  <Variable x:TypeArguments="mdcrsm:GetPriceServiceResponse" Name="response" />
+                </Sequence.Variables>
+                <sap:WorkflowViewStateService.ViewState>
+                  <scg3:Dictionary x:TypeArguments="x:String, x:Object">
+                    <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+                  </scg3:Dictionary>
+                </sap:WorkflowViewStateService.ViewState>
+                <local:RequestHandlerActivity x:TypeArguments="mdcrsm:GetPriceServiceResponse" sap:VirtualizedContainerService.HintSize="242,22" Request="[New UpdatePriceServiceRequest(Context.GetSalesTransaction(), True)]" RequestContext="[Context]" Result="[response]" />
+                <InvokeMethod MethodName="SetSalesTransaction" TargetType="mdcr1:RequestContextExtensions">
+                  <InArgument x:TypeArguments="mdcr2:RequestContext">[Context]</InArgument>
+                  <InArgument x:TypeArguments="mdcrd:SalesTransaction">[response.Transaction]</InArgument>
+                </InvokeMethod>
+              </Sequence>
+            </If.Then>
+          </If>
+          <If Condition="[Mode.HasFlag(CalculationModes.Discounts)]" sap:VirtualizedContainerService.HintSize="464,388">
+            <If.Then>
+              <Sequence sap:VirtualizedContainerService.HintSize="264,245">
+                <Sequence.Variables>
+                  <Variable x:TypeArguments="mdcrsm:GetPriceServiceResponse" Name="response" />
+                </Sequence.Variables>
+                <sap:WorkflowViewStateService.ViewState>
+                  <scg3:Dictionary x:TypeArguments="x:String, x:Object">
+                    <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+                  </scg3:Dictionary>
+                </sap:WorkflowViewStateService.ViewState>
+                <local:RequestHandlerActivity x:TypeArguments="mdcrsm:GetPriceServiceResponse" sap:VirtualizedContainerService.HintSize="242,22" Request="[New CalculateDiscountsServiceRequest(Context.GetSalesTransaction())]" RequestContext="[Context]" Result="[response]" />
+                <InvokeMethod MethodName="SetSalesTransaction" TargetType="mdcr1:RequestContextExtensions">
+                  <InArgument x:TypeArguments="mdcr2:RequestContext">[Context]</InArgument>
+                  <InArgument x:TypeArguments="mdcrd:SalesTransaction">[response.Transaction]</InArgument>
+                </InvokeMethod>
+              </Sequence>
+            </If.Then>
+          </If>
+          <If Condition="[Mode.HasFlag(CalculationModes.Charges)]" sap:VirtualizedContainerService.HintSize="464,388">
+            <If.Then>
+              <Sequence sap:VirtualizedContainerService.HintSize="264,245">
+                <Sequence.Variables>
+                  <Variable x:TypeArguments="mdcrsm:GetChargesServiceResponse" Name="response" />
+                </Sequence.Variables>
+                <sap:WorkflowViewStateService.ViewState>
+                  <scg3:Dictionary x:TypeArguments="x:String, x:Object">
+                    <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+                  </scg3:Dictionary>
+                </sap:WorkflowViewStateService.ViewState>
+                <local:RequestHandlerActivity x:TypeArguments="mdcrsm:GetChargesServiceResponse" sap:VirtualizedContainerService.HintSize="242,22" Request="[New GetChargesServiceRequest(Context.GetSalesTransaction())]" RequestContext="[Context]" Result="[response]" />
+                <InvokeMethod MethodName="SetSalesTransaction" TargetType="mdcr1:RequestContextExtensions">
+                  <InArgument x:TypeArguments="mdcr2:RequestContext">[Context]</InArgument>
+                  <InArgument x:TypeArguments="mdcrd:SalesTransaction">[response.Transaction]</InArgument>
+                </InvokeMethod>
+              </Sequence>
+            </If.Then>
+          </If>
+          <If Condition="[Mode.HasFlag(CalculationModes.Taxes)]" sap:VirtualizedContainerService.HintSize="464,450">
+            <If.Then>
+              <Sequence sap:VirtualizedContainerService.HintSize="264,307">
+                <Sequence.Variables>
+                  <Variable x:TypeArguments="mdcrsm:CalculateTaxServiceResponse" Name="response" />
+                </Sequence.Variables>
+                <sap:WorkflowViewStateService.ViewState>
+                  <scg3:Dictionary x:TypeArguments="x:String, x:Object">
+                    <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+                  </scg3:Dictionary>
+                </sap:WorkflowViewStateService.ViewState>
+                <local:SetSalesTaxGroup sap:VirtualizedContainerService.HintSize="242,22" RequestContext="[Context]" />
+                <local:RequestHandlerActivity x:TypeArguments="mdcrsm:CalculateTaxServiceResponse" sap:VirtualizedContainerService.HintSize="242,22" Request="[New CalculateTaxServiceRequest()]" RequestContext="[Context]" Result="[response]" />
+                <InvokeMethod MethodName="SetSalesTransaction" TargetType="mdcr1:RequestContextExtensions">
+                  <InArgument x:TypeArguments="mdcr2:RequestContext">[Context]</InArgument>
+                  <InArgument x:TypeArguments="mdcrd:SalesTransaction">[response.Transaction]</InArgument>
+                </InvokeMethod>
+              </Sequence>
+            </If.Then>
+          </If>
+          <If Condition="[Mode.HasFlag(CalculationModes.Totals)]" sap:VirtualizedContainerService.HintSize="464,549">
+            <If.Then>
+              <Sequence sap:VirtualizedContainerService.HintSize="264,406">
+                <Sequence.Variables>
+                  <Variable x:TypeArguments="mdcrsm:CalculateTotalsServiceResponse" Name="totalsResponse" />
+                  <Variable x:TypeArguments="mdcrsm:GetRoundedValueServiceResponse" Name="roundingResponse" />
+                  <Variable x:TypeArguments="mdcrd:ChannelConfiguration" Default="[New ChannelDataManager(Context).GetChannelConfiguration()]" Name="channelConfiguration" />
+                </Sequence.Variables>
+                <sap:WorkflowViewStateService.ViewState>
+                  <scg3:Dictionary x:TypeArguments="x:String, x:Object">
+                    <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+                  </scg3:Dictionary>
+                </sap:WorkflowViewStateService.ViewState>
+                <local:RequestHandlerActivity x:TypeArguments="mdcrsm:CalculateTotalsServiceResponse" sap:VirtualizedContainerService.HintSize="242,22" Request="[New CalculateTotalsServiceRequest(Context.GetSalesTransaction())]" RequestContext="[Context]" Result="[totalsResponse]" />
+                <InvokeMethod MethodName="SetSalesTransaction" TargetType="mdcr1:RequestContextExtensions">
+                  <InArgument x:TypeArguments="mdcr2:RequestContext">[Context]</InArgument>
+                  <InArgument x:TypeArguments="mdcrd:SalesTransaction">[totalsResponse.Transaction]</InArgument>
+                </InvokeMethod>
+                <local:RequestHandlerActivity x:TypeArguments="mdcrsm:GetRoundedValueServiceResponse" sap:VirtualizedContainerService.HintSize="242,22" Request="[New GetRoundedValueServiceRequest(Context.GetSalesTransaction().TotalAmount, channelConfiguration.Currency, 0, True)]" RequestContext="[Context]" Result="[roundingResponse]" />
+                <Assign sap:VirtualizedContainerService.HintSize="242,59">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:Decimal">[Context.GetSalesTransaction().TotalAmount]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:Decimal">[roundingResponse.RoundedValue]</InArgument>
+                  </Assign.Value>
+                </Assign>
+              </Sequence>
+            </If.Then>
+          </If>
+        </Sequence>
+      </If.Else>
+    </If>
+    <Assign sap:VirtualizedContainerService.HintSize="611,59">
+      <Assign.To>
+        <OutArgument x:TypeArguments="mdcrd:SalesTransaction">[Transaction]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="mdcrd:SalesTransaction">[Context.GetSalesTransaction()]</InArgument>
+      </Assign.Value>
+    </Assign>
+  </Sequence>
+</Activity>

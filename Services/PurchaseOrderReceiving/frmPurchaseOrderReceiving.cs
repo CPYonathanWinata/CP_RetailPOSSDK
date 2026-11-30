@@ -466,6 +466,21 @@ namespace Microsoft.Dynamics.Retail.Pos.PurchaseOrderReceiving
                 string expStatus = APIAccess.APIAccessClass.localExpiredStatusByRecId.ContainsKey(recId) ? APIAccess.APIAccessClass.localExpiredStatusByRecId[recId] : string.Empty;
                 row[DataAccessConstants.Status] = expStatus;
             }
+
+            //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+            if (!this.entryTable.Columns.Contains("MINEXPDAYS"))
+            {
+                this.entryTable.Columns.Add(new DataColumn("MINEXPDAYS", typeof(int)));
+            }
+
+            foreach (DataRow minRow in this.entryTable.Rows)
+            {
+                string minRecId = minRow[DataAccessConstants.LineReceiptNumber].ToString();
+                minRow["MINEXPDAYS"] = APIAccess.APIAccessClass.localMinExpDaysByRecId.ContainsKey(minRecId)
+                    ? APIAccess.APIAccessClass.localMinExpDaysByRecId[minRecId]
+                    : 0;
+            }
+            //END
         }
 
         private void LoadReceiptHeadersFromDB()
@@ -792,6 +807,21 @@ namespace Microsoft.Dynamics.Retail.Pos.PurchaseOrderReceiving
                     }
 
                     DateTime enteredExpDate = txtExpiredDate.DateTime;
+
+                    //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+                    if (!APIAccessClass.isRetur && row.Table.Columns.Contains("MINEXPDAYS") && row["MINEXPDAYS"] != DBNull.Value)
+                    {
+                        int minExpDays = Convert.ToInt32(row["MINEXPDAYS"]);
+                        DateTime minAllowedDate = DateTime.Today.AddDays(minExpDays);
+
+                        if (minExpDays > 0 && enteredExpDate.Date < minAllowedDate)
+                        {
+                            throw new Exception(string.Format(
+                                "Expired Date minimal {0:dd/MM/yyyy} (minimal {1} hari dari hari ini)",
+                                minAllowedDate, minExpDays));
+                        }
+                    }
+                    //END
 
                     // Exclude the row currently being edited AND any row with the same item + same
                     // expiry date, since AddOrUpdateDetailLine will replace that row's qty rather
@@ -4162,6 +4192,36 @@ where HEADER.PONumber = '" + this.PONumber + "'", connection);
         //    }
         //}
 
+        //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+        private void ApplyMinExpDate(DataRow row, bool expDateRequired)
+        {
+            int minExpDays = 0;
+
+            if (expDateRequired && !APIAccessClass.isRetur
+                && row.Table.Columns.Contains("MINEXPDAYS") && row["MINEXPDAYS"] != DBNull.Value)
+            {
+                minExpDays = Convert.ToInt32(row["MINEXPDAYS"]);
+            }
+
+            if (minExpDays > 0)
+            {
+                DateTime minAllowedDate = DateTime.Today.AddDays(minExpDays);
+                txtExpiredDate.Properties.MinValue = minAllowedDate;
+
+                // A date left over from the previous item may now be too early, so clear it
+                if (txtExpiredDate.EditValue != null && txtExpiredDate.EditValue != DBNull.Value
+                    && txtExpiredDate.DateTime.Date < minAllowedDate)
+                {
+                    txtExpiredDate.EditValue = null;
+                }
+            }
+            else
+            {
+                txtExpiredDate.Properties.MinValue = DateTime.Today; // no restriction
+            }
+        }
+        //END
+
         private void gvInventory_FocusedRowChanged(object sender, DevExpress.XtraGrid.Views.Base.FocusedRowChangedEventArgs e)
         {
             if (this.isMixedDeliveryMode)
@@ -4190,6 +4250,10 @@ where HEADER.PONumber = '" + this.PONumber + "'", connection);
                 bool expDateRequired = ItemRequiresExpDate(focusedRow);
                 grDetail.Enabled = expDateRequired;
                 txtExpiredDate.Enabled = expDateRequired;
+
+                //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+                ApplyMinExpDate(focusedRow, expDateRequired);
+                //END
 
                 FilterDetailGridByItem(itemNumber);
             }

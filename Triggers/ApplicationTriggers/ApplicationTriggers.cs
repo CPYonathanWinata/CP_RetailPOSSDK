@@ -31,10 +31,19 @@ using System.Security.Cryptography;
 using System.Collections.Generic;
 using System.Linq;
 using APIAccess;
+using System.Diagnostics;
+using System.Configuration;
+ 
+using System.Reflection;
+ 
 //using MySql.Data.MySqlClient;
 using System.ServiceProcess;
-using System.Threading;
+ 
 using System.Collections.ObjectModel;
+ 
+using System.Threading.Tasks;
+using System.Threading;
+ 
 
 
 
@@ -50,6 +59,8 @@ namespace Microsoft.Dynamics.Retail.Pos.ApplicationTriggers
 		private IApplication application;
 		public List<APIAccess.API> APIList { get; set; }
 
+        private static int restartInProgress = 0;   // 0 = idle, 1 = running
+        private static int uploadInProgress = 0;   // 0 = idle, 1 = running
 
 		/// <summary>
 		/// Gets or sets the IApplication instance.
@@ -812,19 +823,96 @@ namespace Microsoft.Dynamics.Retail.Pos.ApplicationTriggers
 			//end customization
 		}
 
-		public void Logoff(string operatorId, string name)
-		{
-			string source = "IApplicationTriggers.Logoff";
-			string serviceName = "CommerceDataExchangeAsyncClientService";
-			string value = "User has successfully logged off. OperatorID: " + operatorId;
-			LSRetailPosis.ApplicationLog.Log(source, value, LSRetailPosis.LogTraceLevel.Debug);
-			LSRetailPosis.ApplicationLog.WriteAuditEntry(source, value);
+        //public void Logoff(string operatorId, string name)
+        //{
+        //    string source = "IApplicationTriggers.Logoff";
+        //    string serviceName = "CommerceDataExchangeAsyncClientService";
+        //    string value = "User has successfully logged off. OperatorID: " + operatorId;
+        //    LSRetailPosis.ApplicationLog.Log(source, value, LSRetailPosis.LogTraceLevel.Debug);
+        //    LSRetailPosis.ApplicationLog.WriteAuditEntry(source, value);
 
-			//StopService(serviceName);
-			//Thread.Sleep(2000);
-			//StartService(serviceName);
-			//Thread.Sleep(2000);
-		}
+        //    //StopService(serviceName);
+        //    //Thread.Sleep(2000);
+        //    //StartService(serviceName);
+        //    //Thread.Sleep(2000);
+        //}
+
+
+        public void Logoff(string operatorId, string name)
+        {
+            string source = "IApplicationTriggers.Logoff";
+            string serviceName = "CommerceDataExchangeAsyncClientService";
+            string value = "User has successfully logged off. OperatorID: " + operatorId;
+            LSRetailPosis.ApplicationLog.Log(source, value, LSRetailPosis.LogTraceLevel.Debug);
+            LSRetailPosis.ApplicationLog.WriteAuditEntry(source, value);
+
+            ////Opening async client services to upload.
+            //if (Interlocked.CompareExchange(ref uploadInProgress, 1, 0) == 0)
+            //{
+            //    string configPath = FindAsyncClientConfig();
+            //    if (configPath == null)
+            //    {
+            //        Interlocked.Exchange(ref uploadInProgress, 0);
+            //        LSRetailPosis.ApplicationLog.Log("IApplicationTriggers.Logoff",
+            //            "AsyncClientService.exe.config not found under Program Files (x86) or Program Files.",
+            //            LSRetailPosis.LogTraceLevel.Error);
+            //    }
+            //    else
+            //    {
+            //        UploadProgressForm dlg = new UploadProgressForm();
+
+            //        // Start the upload only once the dialog is visible, so it can always be closed
+            //        dlg.Shown += delegate(object sender, EventArgs e)
+            //        {
+            //            ThreadPool.QueueUserWorkItem(delegate(object state)
+            //            {
+            //                try { RunAsyncUpload(configPath); }
+            //                finally
+            //                {
+            //                    Interlocked.Exchange(ref uploadInProgress, 0);
+            //                    try { dlg.BeginInvoke(new System.Windows.Forms.MethodInvoker(dlg.Close)); }
+            //                    catch { }
+            //                }
+            //            });
+            //        };
+
+            //        // Safety: stop waiting after 60 seconds (the upload carries on in the background)
+            //        System.Windows.Forms.Timer timeout = new System.Windows.Forms.Timer();
+            //        timeout.Interval = 60000;
+            //        timeout.Tick += delegate(object sender, EventArgs e) { timeout.Stop(); dlg.Close(); };
+            //        timeout.Start();
+
+            //        dlg.ShowDialog();
+            //        timeout.Dispose();
+            //        dlg.Dispose();
+            //    }
+            //}
+        }
+
+        private static string FindUploadTool()
+        {
+            const string relative =
+                @"Microsoft Dynamics AX\60\CDX\Async Client\Package\RunUploadOnce.exe";
+
+            // Order: x86 first, then 64-bit Program Files
+            string[] roots = new string[]
+            {
+                Environment.GetEnvironmentVariable("ProgramFiles(x86)"),
+                Environment.GetEnvironmentVariable("ProgramW6432"),
+                Environment.GetEnvironmentVariable("ProgramFiles")
+            };
+
+                    foreach (string root in roots)
+                    {
+                        if (string.IsNullOrEmpty(root))
+                            continue;
+
+                        string candidate = System.IO.Path.Combine(root, relative);
+                        if (System.IO.File.Exists(candidate))
+                            return candidate;
+                    }
+                    return null;   // not found
+        }
 
 		public void LoginWindowVisible()
 		{
@@ -846,6 +934,41 @@ namespace Microsoft.Dynamics.Retail.Pos.ApplicationTriggers
 			// Check the result and restart the timer accordingly
 
 		}
+
+        private void RestartService(string serviceName)
+        {
+            string source = "IApplicationTriggers.Logoff";
+            try
+            {
+                using (ServiceController sc = new ServiceController(serviceName))
+                {
+                    TimeSpan timeout = TimeSpan.FromSeconds(30);
+
+                    if (sc.Status != ServiceControllerStatus.Stopped &&
+                        sc.Status != ServiceControllerStatus.StopPending)
+                    {
+                        sc.Stop();
+                    }
+                    sc.WaitForStatus(ServiceControllerStatus.Stopped, timeout);
+
+                    sc.Start();
+                    sc.WaitForStatus(ServiceControllerStatus.Running, timeout);
+                }
+
+                LSRetailPosis.ApplicationLog.Log(source,
+                    "Service restarted: " + serviceName,
+                    LSRetailPosis.LogTraceLevel.Debug);
+            }
+            catch (Exception ex)
+            {
+                string detail = ex.InnerException != null
+                    ? ex.Message + " | " + ex.InnerException.Message
+                    : ex.Message;
+                LSRetailPosis.ApplicationLog.Log(source,
+                    "Error restarting service '" + serviceName + "': " + detail,
+                    LSRetailPosis.LogTraceLevel.Error);
+            }
+        }
 
 		private void StopService(string serviceName)
 		{
@@ -1125,5 +1248,132 @@ namespace Microsoft.Dynamics.Retail.Pos.ApplicationTriggers
         }
 		#endregion
 
+        private static string FindAsyncClientConfig()
+        {
+            const string relative =
+                @"Microsoft Dynamics AX\60\CDX\Async Client\Package\AsyncClientService.exe.config";
+
+            string[] roots = new string[]
+    {
+        Environment.GetEnvironmentVariable("ProgramFiles(x86)"),
+        Environment.GetEnvironmentVariable("ProgramW6432"),
+        Environment.GetEnvironmentVariable("ProgramFiles")
+    };
+
+            foreach (string root in roots)
+            {
+                if (string.IsNullOrEmpty(root)) continue;
+                string candidate = Path.Combine(root, relative);
+                if (File.Exists(candidate)) return candidate;
+            }
+            return null;
+        }
+
+        private void RunAsyncUpload(string configPath)
+        {
+            string source = "IApplicationTriggers.Logoff";
+            AppDomain domain = null;
+            try
+            {
+                AppDomainSetup setup = new AppDomainSetup();
+                setup.ApplicationBase = Path.GetDirectoryName(configPath);
+                setup.ConfigurationFile = configPath;
+
+                domain = AppDomain.CreateDomain("AsyncClientUpload", null, setup);
+
+                UploadRunner runner = (UploadRunner)domain.CreateInstanceFromAndUnwrap(
+                    typeof(UploadRunner).Assembly.Location, typeof(UploadRunner).FullName);
+
+                string result = runner.Run(setup.ApplicationBase);
+
+                LSRetailPosis.ApplicationLog.Log(source, "Async upload result: " + result,
+                    result == "OK" ? LSRetailPosis.LogTraceLevel.Debug : LSRetailPosis.LogTraceLevel.Error);
+            }
+            catch (Exception ex)
+            {
+                LSRetailPosis.ApplicationLog.Log(source, "Async upload failed: " + ex,
+                    LSRetailPosis.LogTraceLevel.Error);
+            }
+            finally
+            {
+                if (domain != null)
+                {
+                    try { AppDomain.Unload(domain); }
+                    catch { }
+                }
+            }
+        }
+
 	}
+
+    // Runs inside the private AppDomain, so ConfigurationManager there reads AsyncClientService.exe.config
+    public class UploadRunner : MarshalByRefObject
+    {
+        public string Run(string baseDir)
+        {
+            try
+            {
+                ClientSettingsSection s = ConfigurationManager.GetSection(
+                    "applicationSettings/Microsoft.Dynamics.Retail.SynchClient.Service.Properties.Settings")
+                    as ClientSettingsSection;
+                if (s == null) return "ERROR: settings section not found in " +
+                    AppDomain.CurrentDomain.SetupInformation.ConfigurationFile;
+
+                string prefix = "Microsoft.Dynamics.Retail.SynchClient.Service.Properties.Settings.";
+                ConnectionStringSettings msg = ConfigurationManager.ConnectionStrings[prefix + "ChannelMessageDB"];
+                ConnectionStringSettings ch = ConfigurationManager.ConnectionStrings[prefix + "ChannelDB"];
+                if (msg == null || ch == null) return "ERROR: ChannelMessageDB/ChannelDB connection string not found";
+
+                string endpoint = s.Settings.Get("UploadEndpointConfigurationName").Value.ValueXml.InnerText.Trim();
+                string dataStore = s.Settings.Get("DataStoreName").Value.ValueXml.InnerText.Trim();
+                bool purge = bool.Parse(s.Settings.Get("PurgeFiles").Value.ValueXml.InnerText.Trim());
+
+                string work = Path.Combine(Path.GetTempPath(), "RunUploadOnce");
+                Directory.CreateDirectory(work);
+
+                Assembly core = Assembly.LoadFrom(
+                    Path.Combine(baseDir, "Microsoft.Dynamics.Retail.SynchClient.Core.dll"));
+                Type agentType = core.GetType("Microsoft.Dynamics.Retail.SynchClient.Core.UploadAgent", true);
+
+                object agent = Activator.CreateInstance(agentType,
+                    new object[] { msg.ConnectionString, ch.ConnectionString, endpoint, dataStore, work, purge });
+                agentType.GetMethod("Execute").Invoke(agent, null);
+                return "OK";
+            }
+            catch (TargetInvocationException tie)
+            {
+                return "ERROR: " + (tie.InnerException ?? tie);
+            }
+            catch (Exception ex)
+            {
+                return "ERROR: " + ex;
+            }
+        }
+    }
+
+    internal class UploadProgressForm : System.Windows.Forms.Form
+    {
+        public UploadProgressForm()
+        {
+            this.Text = "Upload Data Penjualan";
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
+            this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
+            this.ControlBox = false;
+            this.ShowInTaskbar = false;
+            this.TopMost = true;
+            this.ClientSize = new System.Drawing.Size(380, 100);
+
+            System.Windows.Forms.Label lbl = new System.Windows.Forms.Label();
+            lbl.Text = "Sedang upload data penjualan.. Silakan tunggu";
+            lbl.SetBounds(15, 15, 350, 25);
+
+            System.Windows.Forms.ProgressBar bar = new System.Windows.Forms.ProgressBar();
+            bar.Style = System.Windows.Forms.ProgressBarStyle.Marquee;
+            bar.MarqueeAnimationSpeed = 30;
+            bar.SetBounds(15, 50, 350, 20);
+
+            this.Controls.Add(lbl);
+            this.Controls.Add(bar);
+        }
+    }
 }

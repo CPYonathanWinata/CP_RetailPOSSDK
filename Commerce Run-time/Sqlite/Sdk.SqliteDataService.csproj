@@ -1,0 +1,84 @@
+﻿<?xml version="1.0" encoding="utf-8"?><Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup><SignAssembly>true</SignAssembly><AssemblyOriginatorKeyFile>..\..\strongnamekey.snk</AssemblyOriginatorKeyFile><Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration><Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform><MinimumVisualStudioVersion>10.0</MinimumVisualStudioVersion><ProjectTypeGuids>{786C830F-07A1-408B-BD7F-6EE04809D6DB};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids><MinimumVisualStudioVersion>10.0</MinimumVisualStudioVersion><TargetFrameworkProfile>Profile78</TargetFrameworkProfile><WarningLevel>4</WarningLevel><TargetFrameworkVersion>v4.5</TargetFrameworkVersion></PropertyGroup><ItemGroup><Compile Include="..\..\bldver.cs"><Link>Properties\bldver.cs</Link></Compile><Folder Include="Properties\" /><Reference Include="Diagnostics"><HintPath>..\References\Microsoft.Dynamics.Retail.Diagnostics.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference><Reference Include="Diagnostics.Sinks"><HintPath>..\References\Microsoft.Dynamics.Retail.Diagnostics.Sinks.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference><Reference Include="System" /><Reference Include="System.Xml" /><Reference Include="System.Xml.Linq" /></ItemGroup><PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' "><PlatformTarget>AnyCPU</PlatformTarget><DebugSymbols>true</DebugSymbols><DebugType>full</DebugType><Optimize>false</Optimize><OutputPath>..\References\</OutputPath><DefineConstants>DEBUG;TRACE</DefineConstants><ErrorReport>prompt</ErrorReport><WarningLevel>4</WarningLevel></PropertyGroup><PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' "><PlatformTarget>AnyCPU</PlatformTarget><DebugType>pdbonly</DebugType><Optimize>true</Optimize><OutputPath>..\References\</OutputPath><DefineConstants>TRACE</DefineConstants><ErrorReport>prompt</ErrorReport><WarningLevel>4</WarningLevel></PropertyGroup>
+  <PropertyGroup>
+    <ProjectGuid>{F57A0FA9-F533-4D6A-B0F4-383DA70BDB7E}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <RootNamespace>Microsoft.Dynamics.Commerce.Runtime.DataServices.Sqlite</RootNamespace>
+    <AssemblyName>Microsoft.Dynamics.Commerce.Runtime.DataServices.Sqlite</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression"><HintPath>..\packages\Microsoft.Bcl.Compression.3.9.83\lib\portable-net45+win8+wp8+wpa81\System.IO.Compression.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="DatabaseAccessor\RowVersionHelper.cs" />
+    <Compile Include="DatabaseAccessor\SqliteDatabaseContext.cs" />
+    <Compile Include="DatabaseAccessor\TempTableHelper.cs" />
+    <Compile Include="DataServices\Address\AddressQueries.cs" />
+    <Compile Include="DataServices\Address\AddressSqliteDatabaseAccessor.cs" />
+    <Compile Include="DataServices\Address\AddressSqliteDataRequestHandler.cs" />
+    <Compile Include="DataServices\ChannelDataSqliteDataService.cs" />
+    <Compile Include="DataServices\Channel\GetChannelCategoryAttributesProcedure.cs" />
+    <Compile Include="DataServices\Logging\InsertAuditLogSqliteDataRequestHandler.cs" />
+    <Compile Include="DataServices\NumberSequence\NumberSequenceQueries.cs" />
+    <Compile Include="DataServices\NumberSequence\NumberSequenceSqliteDatabaseAccessor.cs" />
+    <Compile Include="DataServices\NumberSequence\NumberSequenceSqliteDataService.cs" />
+    <Compile Include="DataServices\PricingAndDiscounts\DiscountQueries.cs" />
+    <Compile Include="DataServices\PricingAndDiscounts\PricingQueries.cs" />
+    <Compile Include="DataServices\PricingAndDiscounts\PricingSqliteDatabaseAccessor.cs" />
+    <Compile Include="DataServices\PricingAndDiscounts\PricingSqliteDataService.cs" />
+    <Compile Include="DataServices\PricingAndDiscounts\PricingTempTable.cs" />
+    <Compile Include="DataServices\ClientOfflineTransactionDataService.cs" />
+    <Compile Include="DataServices\Customer\CustomerSqliteDataRequestHandler.cs" />
+    <Compile Include="DataServices\Customer\GetCustomersProcedure.cs" />
+    <Compile Include="DataServices\Customer\SearchCustomersProcedure.cs" />
+    <Compile Include="DataServices\EmployeeSqliteDataService.cs" />
+    <Compile Include="DataServices\Product\GetKitComponentAndSubstituteProcedure.cs" />
+    <Compile Include="DataServices\Product\GetKitComponentsProcedure.cs" />
+    <Compile Include="DataServices\Product\GetKitDefinitionProcedure.cs" />
+    <Compile Include="DataServices\Product\GetKitVariantMapProcedure.cs" />
+    <Compile Include="DataServices\Product\GetLinkedProductsProcedure.cs" />
+    <Compile Include="DataServices\Product\GetProductsByCategoryProcedure.cs" />
+    <Compile Include="DataServices\Product\GetProductVariantsProcedure.cs" />
+    <Compile Include="DataServices\Product\SearchProductsProcedure.cs" />
+    <Compile Include="DataServices\Product\TableTypes\ProductLookupTableType.cs" />
+    <Compile Include="DataServices\ReasonCodes\GetReasonCodesProcedure.cs" />
+    <Compile Include="DataServices\ReasonCodes\GetSubReasonCodesProcedure.cs" />
+    <Compile Include="DataServices\ReasonCodes\ReasonCodeSqliteDataRequestHandler.cs" />
+    <Compile Include="DataServices\SalesTransaction\DeleteCartProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\GetSalesTransactionsProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\InsertSalesTransactionTablesProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\GetDiscountLinesProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\GetLoyaltyRewardPointLinesProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\GetSalesLinesProcedure.cs" />
+    <Compile Include="DataServices\SalesTransaction\SalesTransactionSqliteDataRequestHandler.cs" />
+    <Compile Include="DataServices\SalesTransaction\SaveCartProcedure.cs" />
+    <Compile Include="DataServices\Shifts\GetShiftDataProcedure.cs" />
+    <Compile Include="DataServices\Shifts\OfflineShiftDataServiceUtilities.cs" />
+    <Compile Include="DataServices\Shifts\ShiftsQueries.cs" />
+    <Compile Include="DataServices\Shifts\ShiftsSqliteDatabaseAccessor.cs" />
+    <Compile Include="DataServices\Product\GetProductsProcedure.cs" />
+    <Compile Include="DataServices\Product\ProductSqliteDataService.cs" />
+    <Compile Include="DataServices\Product\GetAssortedProductsProcedure.cs" />
+    <Compile Include="DataServices\Product\GetProductAttributesProcedure.cs" />
+    <Compile Include="DataServices\Product\GetItemsByItemIdsProcedure.cs" />
+    <Compile Include="DataServices\DatabaseConnectionManagementService.cs" />
+    <Compile Include="DataServices\Shifts\ShiftsSqliteDataService.cs" />
+    <Compile Include="DataServices\Tax\GetTaxCodeIntervalsProcedure.cs" />
+    <Compile Include="DataServices\Tax\TaxSqliteDataRequestHandler.cs" />
+    <Compile Include="DataServices\TransactionLogSqliteDataService.cs" />
+    <Compile Include="DataServices\UnitOfMeasure\GetUnitOfMeasureConversionProcedure.cs" />
+    <Compile Include="DataServices\UnitOfMeasure\GetUnitOfMeasureOptionsProcedure.cs" />
+    <Compile Include="DataServices\UnitOfMeasure\UnitOfMeasureSqliteDataRequestHandler.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Entities"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Entities.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Framework"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Framework.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Data"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Data.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataAccess.Sqlite"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataAccess.Sqlite.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataServices.Messages"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataServices.Messages.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.DataManagers"><HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.DataManagers.dll</HintPath><Private>False</Private><SpecificVersion>False</SpecificVersion></Reference>
+  </ItemGroup>
+  <ItemGroup />
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" Condition="'$(ProjectTypeGuids.Contains(786C830F-07A1-408B-BD7F-6EE04809D6DB))' == 'false'" /><Import Project="$(MSBuildExtensionsPath32)\Microsoft\Portable\$(TargetFrameworkVersion)\Microsoft.Portable.CSharp.targets" Condition="'$(ProjectTypeGuids.Contains(786C830F-07A1-408B-BD7F-6EE04809D6DB))' == 'true'" />
+</Project>

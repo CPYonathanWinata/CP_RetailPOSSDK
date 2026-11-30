@@ -1,0 +1,98 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\..\..\..\strongnamekey.snk</AssemblyOriginatorKeyFile>
+    <WarningLevel>4</WarningLevel>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\..\bldver.cs">
+      <Link>Properties\bldver.cs</Link>
+    </Compile>
+    <Folder Include="Properties\" />
+  </ItemGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>..\..\..\References\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>..\..\..\References\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{6D08D7D7-776A-4201-9F54-F2E242AB9553}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Extensions.Promotions.Host</RootNamespace>
+    <AssemblyName>PromotionConsole</AssemblyName>
+    <StartupObject>Extensions.Promotions.Host.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Runtime.Serialization" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="PromotionsManager.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="app.config">
+      <SubType>Designer</SubType>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="commerceRuntime.config">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.ConfigurationProviders">
+      <HintPath>..\..\..\References\Microsoft.Dynamics.Commerce.Runtime.ConfigurationProviders.dll</HintPath>
+      <Private>False</Private>
+      <SpecificVersion>False</SpecificVersion>
+    </Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime">
+      <HintPath>..\..\..\References\Microsoft.Dynamics.Commerce.Runtime.dll</HintPath>
+      <Private>False</Private>
+      <SpecificVersion>False</SpecificVersion>
+    </Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Entities">
+      <HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Entities.dll</HintPath>
+      <Private>False</Private>
+      <SpecificVersion>False</SpecificVersion>
+    </Reference>
+    <Reference Include="Microsoft.Dynamics.Commerce.Runtime.Framework">
+      <HintPath>..\References\Microsoft.Dynamics.Commerce.Runtime.Framework.dll</HintPath>
+      <Private>False</Private>
+      <SpecificVersion>False</SpecificVersion>
+    </Reference>
+    <ProjectReference Include="..\DataManager\Promotions.DataManager.csproj">
+      <Project>{BCDC26F5-3D2D-4C9F-8E7D-95AC87822BD0}</Project>
+      <Name>PromotionDataManager</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Service\Promotions.Service.csproj">
+      <Project>{D3B6C59F-923E-446D-AC83-73537F23387E}</Project>
+      <Name>PromotionsService</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Workflow\Promotions.Workflow.csproj">
+      <Project>{A61E0018-F472-482B-889D-F440DC539D3A}</Project>
+      <Name>PromotionsWorkflow</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+</Project>
