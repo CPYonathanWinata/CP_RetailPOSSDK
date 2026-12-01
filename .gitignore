@@ -1,18 +1,22 @@
-README.md
-Services/Services.v12.suo
-Services/Services.v12.suo
-Services/Services.v12.suo
-*.suo
-*.dll
+# Build output
+[Bb]in/
+[Oo]bj/
 *.pdb
 *.cache
+
+# Visual Studio user files
+.vs/
 *.suo
-*.dll
-*.dll
-*.pdb
-*.suo
-Services/Services.v12.suo
-*.dll
-*.pdb
-*.pdb
-*.suo
+*.user
+*.userprefs
+
+# NuGet packages (restored automatically from packages.config)
+packages/
+!**/packages/build/
+
+# Logs / temp
+*.log
+*.tmp
+
+# Local config that may hold credentials
+APIConfig.xml
