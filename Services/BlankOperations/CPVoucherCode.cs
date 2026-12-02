@@ -117,11 +117,15 @@ namespace Microsoft.Dynamics.Retail.Pos.BlankOperations
             {
 
                 ReadOnlyCollection<object> containerArray = Application.TransactionServices.InvokeExtension("validateVoucherCode", txtVoucher.Text, customer.CustomerId);
-                string format = "yyyy-MM-dd HH:mm:ss.fff";
+                //START - Fix voucher date ParseExact FormatException Yonathan 02122026
+                string[] dateFormats = { "yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.fff" };
+                //END
                 if (containerArray[2].ToString() == "true")
                 {
-                    DateTime fromDate = DateTime.ParseExact(containerArray[4].ToString(), format, System.Globalization.CultureInfo.InvariantCulture);  
-                    DateTime toDate = DateTime.ParseExact(containerArray[5].ToString(), format, System.Globalization.CultureInfo.InvariantCulture);  
+                    //START - Fix voucher date ParseExact FormatException Yonathan 02122026
+                    DateTime fromDate = DateTime.ParseExact(containerArray[4].ToString().Trim(), dateFormats, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None);
+                    DateTime toDate = DateTime.ParseExact(containerArray[5].ToString().Trim(), dateFormats, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None);
+                    //END
                     journalID = containerArray[3].ToString(); 
                     voucherCode = txtVoucher.Text;
                     dataAreaID = containerArray[7].ToString(); 
