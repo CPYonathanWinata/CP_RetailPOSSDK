@@ -469,16 +469,8 @@ SELECT CAST(0 AS bit) AS SEL,
        CAST(0 AS decimal(18, 0)) AS DISCPRICE,  -- placeholder, filled by FillDiscountedPrices
        l.DISCAMOUNT, l.DISCPERCENTAGE, l.DISCINCLTAX,
        l.MAXQTY, l.MAXQTYPERSTRUK,
-       -- Terjual: qty already sold under this promo (same rule as the old CPDiscountItem):
-       -- finished receipts, line comment = promo id, this store, inside the promo period, not a voided/open transaction
-       (SELECT ISNULL(ABS(SUM(S.QTY)), 0)
-        FROM RETAILTRANSACTIONSALESTRANS S
-        WHERE S.RECEIPTID != ''
-          AND S.COMMENT = l.PROMOID
-          AND S.STORE = @STOREID
-          AND S.ITEMID = l.ITEMID
-          AND S.TRANSDATE BETWEEN h.VALIDFROM AND h.VALIDTO
-          AND S.TRANSACTIONSTATUS != 1) AS SOLD,
+       -- Terjual: placeholder, filled by FillSoldFromApi (API getTotalSold) - Yonathan 07122026
+       CAST(0 AS decimal(32, 3)) AS SOLD,
        CAST(1 AS int) AS QTY
 FROM ax.CPPROMODISCOUNTLINE l
 JOIN ax.CPPROMODISCOUNTHEADER h ON h.PROMOID = l.PROMOID AND h.DATAAREAID = l.DATAAREAID
@@ -515,6 +507,7 @@ ORDER BY l.ITEMID";
             if (CurrentDiscType == DISCTYPE_ITEM)
             {
                 RemoveItemsBlockedByCart(_detailTable);
+                FillSoldFromApi(_detailTable, _selectedPromoId);   // Terjual column
                 FillItemPrices(_detailTable);        // Harga Normal column
                 FillDiscountedPrices(_detailTable);  // Harga Diskon column
             }
@@ -1442,6 +1435,98 @@ WHERE TENDERTYPEID = @TENDERTYPEID AND DATAAREAID = @DATAAREAID",
             }
 
             return tx;
+        }
+
+        // Function name of the getTotalSold API in CPURLCONFIG (FUNCNAME). - Yonathan 07122026
+        private const string FuncNameGetTotalSold = "getTotalSoldPromo";
+
+        // Terjual column: total qty sold per item under this promo, from API getTotalSold
+        // (POST { PROMODISCOUNTCODE, ITEMID[] } -> response_data.ITEMS[] { ITEMID, TOTALQTYSOLD }).
+        // Items not returned by the API, or any API failure, keep 0 so the screen still opens. - Yonathan 07122026
+        private void FillSoldFromApi(DataTable table, string promoId)
+        {
+            if (table == null || table.Rows.Count == 0 || string.IsNullOrEmpty(promoId)) return;
+
+            foreach (DataRow row in table.Rows) row["SOLD"] = 0m;
+
+            try
+            {
+                string url = new APIAccess.APIAccessClass().getURLAPIByFuncName(FuncNameGetTotalSold);
+                if (string.IsNullOrEmpty(url))
+                {
+                    LSRetailPosis.ApplicationLog.Log("CP_PromoDiscNew.FillSoldFromApi",
+                        "Function not found: " + FuncNameGetTotalSold, LSRetailPosis.LogTraceLevel.Error);
+                    return;
+                }
+
+                List<string> itemIds = table.Rows.Cast<DataRow>()
+                    .Select(r => Convert.ToString(r["ID"]))
+                    .Where(id => !string.IsNullOrEmpty(id))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (itemIds.Count == 0) return;
+
+                var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
+                string body = serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "PROMODISCOUNTCODE", promoId },
+                    { "ITEMID", itemIds }
+                });
+
+                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12
+                    | System.Net.SecurityProtocolType.Tls11 | System.Net.SecurityProtocolType.Tls;
+
+                System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+                request.Method = "POST";
+                request.ContentType = "application/json";
+                request.Headers.Add("Authorization", "PFM");
+                request.Timeout = 15000;
+
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(body);
+                request.ContentLength = bytes.Length;
+                using (System.IO.Stream stream = request.GetRequestStream())
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+
+                string json;
+                using (System.Net.HttpWebResponse response = (System.Net.HttpWebResponse)request.GetResponse())
+                using (System.IO.StreamReader reader = new System.IO.StreamReader(response.GetResponseStream()))
+                {
+                    json = reader.ReadToEnd();
+                }
+
+                // response_data is an object on success but "" on error, so read it loosely
+                Dictionary<string, object> root = serializer.Deserialize<Dictionary<string, object>>(json);
+                if (root == null || (root.ContainsKey("error") && Convert.ToBoolean(root["error"]))) return;
+
+                Dictionary<string, object> data = root.ContainsKey("response_data")
+                    ? root["response_data"] as Dictionary<string, object> : null;
+                System.Collections.ArrayList items = data != null && data.ContainsKey("ITEMS")
+                    ? data["ITEMS"] as System.Collections.ArrayList : null;
+                if (items == null) return;
+
+                Dictionary<string, decimal> soldByItem = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                foreach (object o in items)
+                {
+                    Dictionary<string, object> item = o as Dictionary<string, object>;
+                    if (item == null || !item.ContainsKey("ITEMID")) continue;
+                    decimal qty = item.ContainsKey("TOTALQTYSOLD") && item["TOTALQTYSOLD"] != null
+                        ? Convert.ToDecimal(item["TOTALQTYSOLD"], CultureInfo.InvariantCulture) : 0m;
+                    soldByItem[Convert.ToString(item["ITEMID"])] = qty;
+                }
+
+                foreach (DataRow row in table.Rows)
+                {
+                    decimal qty;
+                    if (soldByItem.TryGetValue(Convert.ToString(row["ID"]), out qty)) row["SOLD"] = qty;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Terjual stays 0; the error is logged, the promo screen still works
+                LSRetailPosis.ApplicationLog.Log("CP_PromoDiscNew.FillSoldFromApi", ex.ToString(), LSRetailPosis.LogTraceLevel.Error);
+            }
         }
 
         // Harga column: price of every listed item from the POS price service (same call the item search

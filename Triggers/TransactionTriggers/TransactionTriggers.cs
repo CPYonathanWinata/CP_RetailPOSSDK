@@ -446,6 +446,7 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 				//added customization by yonathan 08/09/2022
 				//loop through all of the item transaction
 				AddItemTransaction(posTransaction); //disable this for PRJ
+				AddItemTransactionPromo(posTransaction); //CPPROMODISCNEW - Yonathan 07122026
 				//end added
 
                 //add by yonathan to update receiptid on giftcard 10092024
@@ -2511,6 +2512,134 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 			}
 			return Folder.Substring(1);
 		}
+
+        //START CPPROMODISCNEW - send item promo sales to API addItemMultiple - Yonathan 07122026
+        // Only lines that got an item promo (Promo Discount New): line.Comment = PROMOID of an active
+        // ax.CPPROMODISCOUNTHEADER with DISCOUNTTYPE = 2. Qty is summed per promo + item (RECEIPTID + ITEMID is unique).
+        // Runs after the transaction is saved, so any failure is only logged and never thrown.
+        public void AddItemTransactionPromo(IPosTransaction posTransaction)
+        {
+            const string functionName = "addItemMultiplePromo";
+            const int DISCTYPE_ITEM = 2;
+
+            try
+            {
+                RetailTransaction retailTransaction = posTransaction as RetailTransaction;
+                if (retailTransaction == null || string.IsNullOrEmpty(retailTransaction.ReceiptId)) return;
+
+                // promo id -> (item id -> qty sold)
+                Dictionary<string, Dictionary<string, decimal>> qtyByPromo = new Dictionary<string, Dictionary<string, decimal>>(StringComparer.OrdinalIgnoreCase);
+                foreach (SaleLineItem line in retailTransaction.SaleItems)
+                {
+                    if (line.Voided || string.IsNullOrEmpty(line.Comment) || string.IsNullOrEmpty(line.ItemId)) continue;
+
+                    Dictionary<string, decimal> items;
+                    if (!qtyByPromo.TryGetValue(line.Comment, out items)) 
+                    {
+                        items = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                        qtyByPromo.Add(line.Comment, items);
+                    }
+                    decimal current;
+                    items.TryGetValue(line.ItemId, out current);
+                    items[line.ItemId] = current + Math.Abs(line.Quantity);
+                }
+                if (qtyByPromo.Count == 0) return;
+
+                // keep only the comments that really are item promos of Promo Discount New
+                HashSet<string> itemPromoIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                SqlConnection connection = LSRetailPosis.Settings.ApplicationSettings.Database.LocalConnection;
+                try
+                {
+                    if (connection.State != ConnectionState.Open) connection.Open();
+
+                    foreach (string promoId in qtyByPromo.Keys)
+                    {
+                        using (SqlCommand command = new SqlCommand(@"SELECT TOP 1 1 FROM ax.CPPROMODISCOUNTHEADER
+                                WHERE PROMOID = @PROMOID AND DATAAREAID = @DATAAREAID AND DISCOUNTTYPE = @DISCOUNTTYPE", connection))
+                        {
+                            command.Parameters.AddWithValue("@PROMOID", promoId);
+                            command.Parameters.AddWithValue("@DATAAREAID", Application.Settings.Database.DataAreaID);
+                            command.Parameters.AddWithValue("@DISCOUNTTYPE", DISCTYPE_ITEM);
+                            if (command.ExecuteScalar() != null) itemPromoIds.Add(promoId);
+                        }
+                    }
+                }
+                finally
+                {
+                    if (connection.State != ConnectionState.Closed) connection.Close();
+                }
+                if (itemPromoIds.Count == 0) return;
+
+                // body: [ { RECEIPTID, PROMODISCOUNTCODE, ITEMS: [ { ITEMID, QTYSOLD } ] } ]
+                List<Dictionary<string, object>> body = new List<Dictionary<string, object>>();
+                foreach (KeyValuePair<string, Dictionary<string, decimal>> promo in qtyByPromo)
+                {
+                    if (!itemPromoIds.Contains(promo.Key)) continue;
+
+                    List<Dictionary<string, object>> items = new List<Dictionary<string, object>>();
+                    foreach (KeyValuePair<string, decimal> item in promo.Value)
+                    {
+                        if (item.Value <= 0) continue;
+                        items.Add(new Dictionary<string, object>
+                        {
+                            { "ITEMID", item.Key },
+                            { "QTYSOLD", Math.Round(item.Value, 3) }
+                        });
+                    }
+                    if (items.Count == 0) continue;
+
+                    body.Add(new Dictionary<string, object>
+                    {
+                        { "RECEIPTID", retailTransaction.ReceiptId },
+                        { "PROMODISCOUNTCODE", promo.Key },
+                        { "ITEMS", items }
+                    });
+                }
+                if (body.Count == 0) return;
+
+                string url = new APIAccess.APIAccessClass().getURLAPIByFuncName(functionName);
+                if (string.IsNullOrEmpty(url))
+                {
+                    LSRetailPosis.ApplicationLog.Log("TransactionTriggers.AddItemTransactionPromo",
+                        "Function not found: " + functionName, LSRetailPosis.LogTraceLevel.Error);
+                    return;
+                }
+
+                string json = new JavaScriptSerializer().Serialize(body);
+
+                ServicePointManager.Expect100Continue = true;
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
+
+                HttpWebRequest httpRequest = (HttpWebRequest)WebRequest.Create(url);
+                httpRequest.Method = "POST";
+                httpRequest.ContentType = "application/json";
+                httpRequest.Headers.Add("Authorization", "PFM");
+                httpRequest.Timeout = 15000;
+
+                byte[] bytes = Encoding.UTF8.GetBytes(json);
+                httpRequest.ContentLength = bytes.Length;
+                using (Stream stream = httpRequest.GetRequestStream())
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+
+                string result;
+                using (HttpWebResponse httpResponse = (HttpWebResponse)httpRequest.GetResponse())
+                using (StreamReader streamReader = new StreamReader(httpResponse.GetResponseStream()))
+                {
+                    result = streamReader.ReadToEnd();
+                }
+
+                LSRetailPosis.ApplicationLog.Log("TransactionTriggers.AddItemTransactionPromo",
+                    "Receipt " + retailTransaction.ReceiptId + " request: " + json + " response: " + result, LSRetailPosis.LogTraceLevel.Trace);
+            }
+            catch (Exception ex)
+            {
+                // the transaction is already saved: log only, never block the cashier
+                LSRetailPosis.ApplicationLog.Log("TransactionTriggers.AddItemTransactionPromo", ex.ToString(), LSRetailPosis.LogTraceLevel.Error);
+            }
+        }
+        //END CPPROMODISCNEW
 
 		public void AddItemTransaction(IPosTransaction posTransaction) //custom by yonathan
 		{
