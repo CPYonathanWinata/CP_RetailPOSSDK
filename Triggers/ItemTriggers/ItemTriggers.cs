@@ -548,20 +548,21 @@ namespace Microsoft.Dynamics.Retail.Pos.ItemTriggers
             }
 
             //CPIZONEPRABAYAR - 05012026 - Yonathan
-            if (APIAccess.APIAccessClass.isPlnTrans == true)
-            {
-                using (frmMessage dialog = new frmMessage(
-                     string.Format("Tidak bisa add barang lain/edit quantity untuk transaksi PLN.\nSilakan selesaikan transaksi terlebih dahulu."),
-
-                     MessageBoxButtons.OK,
-                     MessageBoxIcon.Error))
-                {
-                    LSRetailPosis.POSProcesses.POSFormsManager.ShowPOSForm(dialog);
-                    posTransaction.OperationCancelled = true;
-                    preTriggerResult.ContinueOperation = false;
-                    return;
-                }
-            }
+            //PLN check disabled - Yonathan 07122026
+            //if (APIAccess.APIAccessClass.isPlnTrans == true)
+            //{
+            //    using (frmMessage dialog = new frmMessage(
+            //         string.Format("Tidak bisa add barang lain/edit quantity untuk transaksi PLN.\nSilakan selesaikan transaksi terlebih dahulu."),
+            //
+            //         MessageBoxButtons.OK,
+            //         MessageBoxIcon.Error))
+            //    {
+            //        LSRetailPosis.POSProcesses.POSFormsManager.ShowPOSForm(dialog);
+            //        posTransaction.OperationCancelled = true;
+            //        preTriggerResult.ContinueOperation = false;
+            //        return;
+            //    }
+            //}
 
         }
 
