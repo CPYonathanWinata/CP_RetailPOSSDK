@@ -227,6 +227,7 @@ namespace Microsoft.Dynamics.Retail.Pos.ItemTriggers
                 }
             }*/
             //CPIZONEPRABAYAR - 05012026 - Yonathan
+            /*
             if (APIAccess.APIAccessClass.isPlnTrans == true)
             {
                 using (frmMessage dialog = new frmMessage(
@@ -240,7 +241,7 @@ namespace Microsoft.Dynamics.Retail.Pos.ItemTriggers
                     preTriggerResult.ContinueOperation = false;
                     return;
                 }
-            }
+            }*/
              
         }
 
