@@ -381,7 +381,9 @@ namespace Microsoft.Dynamics.Retail.Pos.Printing
                             return Printing.InternalApplication.Services.Rounding.Round(theTransaction.TaxAmount, theTransaction.StoreCurrencyCode, true);
                             }
                         case "SUMTOTALDISCOUNT":
-                            return Printing.InternalApplication.Services.Rounding.Round(theTransaction.TotalDiscount, theTransaction.StoreCurrencyCode, true) == "0" ? "" : Printing.InternalApplication.Services.Rounding.Round(theTransaction.TotalDiscount, theTransaction.StoreCurrencyCode, true);
+                            // show the total discount as a deduction ("-10.000") - Yonathan 07122026
+                            string sumTotalDisc = Printing.InternalApplication.Services.Rounding.Round(theTransaction.TotalDiscount, theTransaction.StoreCurrencyCode, true);
+                            return sumTotalDisc == "0" ? "" : "-" + sumTotalDisc;
                         case "SUMLINEDISCOUNT":
                             return Printing.InternalApplication.Services.Rounding.Round(theTransaction.LineDiscount, theTransaction.StoreCurrencyCode, true);
                         case "SUMALLDISCOUNT":
