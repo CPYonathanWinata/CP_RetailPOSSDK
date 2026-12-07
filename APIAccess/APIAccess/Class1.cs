@@ -96,6 +96,10 @@ namespace APIAccess
         //CPPROMODISCOUNT NEW 18112026
         public static bool isPromoDiscTrans = false;
 
+        //START CUSTOM CPEXPIREDDATE - YONATHAN  25112026
+        public static Dictionary<string, int> localMinExpDaysByRecId = new Dictionary<string, int>();
+        //END
+
         public string getURLAPIByFuncName(string _funcName)
         {
             string URL = "";
