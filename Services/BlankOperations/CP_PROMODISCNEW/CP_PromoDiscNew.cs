@@ -23,8 +23,9 @@ namespace Microsoft.Dynamics.Retail.Pos.BlankOperations.CP_PROMODISCNEW
     public partial class CP_PromoDiscNew : LSRetailPosis.POSControls.Touch.frmTouchBase
     {
         // ASSUMPTIONS - verify against your AX enums
-        private const int DISCTYPE_PAYMENT = 2;   // CPPROMODISCOUNTHEADER.DISCOUNTTYPE for payment promos
-        private const int DISCTYPE_ITEM = 1;      // CPPROMODISCOUNTHEADER.DISCOUNTTYPE for item promos
+        // CPPROMODISCOUNTHEADER.DISCOUNTTYPE: 1 = Payment, 2 = Item - Yonathan 03122026
+        private const int DISCTYPE_PAYMENT = 1;   // CPPROMODISCOUNTHEADER.DISCOUNTTYPE for payment promos
+        private const int DISCTYPE_ITEM = 2;      // CPPROMODISCOUNTHEADER.DISCOUNTTYPE for item promos
         private const int STATUS_ACTIVE = 1;      // CPPROMODISCOUNTHEADER.STATUS for enabled promos
 
         // ---- grid look: change these three numbers to resize text / rows ----
@@ -400,6 +401,7 @@ ORDER BY h.VALIDFROM, h.PROMOID";
 
             // An item promo is already applied to this cart: only that promo may be used, so the other
             // promos are not listed at all (the cashier can only add more items to the same promo).
+            _lockedPromoId = null;
             if (CurrentDiscType == DISCTYPE_ITEM) KeepOnlyAppliedPromo(_journalTable);
 
             txtJournalSearch.Text = string.Empty;
@@ -411,7 +413,8 @@ ORDER BY h.VALIDFROM, h.PROMOID";
             lblPage.Text = _journalTable.Rows.Count.ToString();   // total promos of the selected discount type
 
             // auto-select the first promo
-            SelectPromo(_journalTable.Rows.Count > 0 ? Convert.ToString(_journalTable.Rows[0]["PROMOID"]) : null);
+            SelectPromo(!string.IsNullOrEmpty(_lockedPromoId) ? _lockedPromoId
+                : (_journalTable.Rows.Count > 0 ? Convert.ToString(_journalTable.Rows[0]["PROMOID"]) : null));
         }
 
         // Tender type name for a payment method. The name of the CURRENT channel wins
@@ -466,16 +469,8 @@ SELECT CAST(0 AS bit) AS SEL,
        CAST(0 AS decimal(18, 0)) AS DISCPRICE,  -- placeholder, filled by FillDiscountedPrices
        l.DISCAMOUNT, l.DISCPERCENTAGE, l.DISCINCLTAX,
        l.MAXQTY, l.MAXQTYPERSTRUK,
-       -- Terjual: qty already sold under this promo (same rule as the old CPDiscountItem):
-       -- finished receipts, line comment = promo id, this store, inside the promo period, not a voided/open transaction
-       (SELECT ISNULL(ABS(SUM(S.QTY)), 0)
-        FROM RETAILTRANSACTIONSALESTRANS S
-        WHERE S.RECEIPTID != ''
-          AND S.COMMENT = l.PROMOID
-          AND S.STORE = @STOREID
-          AND S.ITEMID = l.ITEMID
-          AND S.TRANSDATE BETWEEN h.VALIDFROM AND h.VALIDTO
-          AND S.TRANSACTIONSTATUS != 1) AS SOLD,
+       -- Terjual: placeholder, filled by FillSoldFromApi (API getTotalSold) - Yonathan 07122026
+       CAST(0 AS decimal(32, 3)) AS SOLD,
        CAST(1 AS int) AS QTY
 FROM ax.CPPROMODISCOUNTLINE l
 JOIN ax.CPPROMODISCOUNTHEADER h ON h.PROMOID = l.PROMOID AND h.DATAAREAID = l.DATAAREAID
@@ -512,6 +507,7 @@ ORDER BY l.ITEMID";
             if (CurrentDiscType == DISCTYPE_ITEM)
             {
                 RemoveItemsBlockedByCart(_detailTable);
+                FillSoldFromApi(_detailTable, _selectedPromoId);   // Terjual column
                 FillItemPrices(_detailTable);        // Harga Normal column
                 FillDiscountedPrices(_detailTable);  // Harga Diskon column
             }
@@ -646,6 +642,62 @@ WHERE p.DISPLAYPRODUCTNUMBER IN (" + string.Join(", ", names) + @")
             return false;
         }
 
+        // Specific item validation (payment promos, spec 11.3): when the promo lists specific items, at least one
+        // of them must be in the cart (non-voided). No specific items = no restriction. - Yonathan 03122026
+        private bool CheckCartItems()
+        {
+            DataTable dt = Query(@"
+SELECT DISTINCT l.ITEMID
+FROM ax.CPPROMODISCOUNTLINE l
+WHERE l.PROMOID = @PROMOID AND l.DATAAREAID = @DATAAREAID AND ISNULL(l.ITEMID, '') NOT IN ('', '0')",
+                new SqlParameter("@PROMOID", _selectedPromoId),
+                new SqlParameter("@DATAAREAID", ApplicationSettings.Database.DATAAREAID));
+            if (dt.Rows.Count == 0) return true;
+
+            RetailTransaction transaction = posTransaction as RetailTransaction;
+            if (transaction != null)
+            {
+                foreach (DataRow r in dt.Rows)
+                {
+                    string itemId = Convert.ToString(r["ITEMID"]);
+                    if (transaction.SaleItems.Any(l => !l.Voided && l.ItemId == itemId)) return true;
+                }
+            }
+
+            using (CP_PromoWarningPopup dlg = new CP_PromoWarningPopup(
+                "Item promo tidak tersedia",
+                "Item yang terdaftar pada jurnal promo tidak ditemukan di keranjang.",
+                "Jurnal tidak dapat dipakai karena item " + string.Join(", ", LoadRequiredItems(_selectedPromoId).ToArray()) + " tidak ada di cart.",
+                "Kembali ke item"))
+            {
+                dlg.ShowDialog(this);
+            }
+            return false;
+        }
+
+        // Spec 11.6: Promo Discount (New) already applied as a PAYMENT promo (transaction.Comment = promo id)
+        // -> show "Menu Tidak Tersedia" and return true. - Yonathan 03122026
+        public bool BlockIfPaymentPromoApplied()
+        {
+            RetailTransaction transaction = posTransaction as RetailTransaction;
+            if (transaction == null || string.IsNullOrEmpty(transaction.Comment)) return false;
+
+            DataTable dt = Query(
+                "SELECT TOP 1 1 FROM ax.CPPROMODISCOUNTHEADER WHERE PROMOID = @PROMOID AND DATAAREAID = @DATAAREAID AND DISCOUNTTYPE = @DISCOUNTTYPE",
+                new SqlParameter("@PROMOID", transaction.Comment),
+                new SqlParameter("@DATAAREAID", ApplicationSettings.Database.DATAAREAID),
+                new SqlParameter("@DISCOUNTTYPE", DISCTYPE_PAYMENT));
+            if (dt.Rows.Count == 0) return false;
+
+            using (CP_PromoWarningPopup dlg = new CP_PromoWarningPopup(
+                "Menu Tidak Tersedia", "Tidak bisa akses menu ini karena sudah dapat diskon.",
+                "Promo " + transaction.Comment + " sudah diterapkan pada transaksi ini.", "Kembali ke penjualan"))
+            {
+                dlg.ShowDialog();
+            }
+            return true;
+        }
+
         private void SelectPromo(string promoId)
         {
             _selectedPromoId = promoId;
@@ -678,7 +730,7 @@ WHERE p.DISPLAYPRODUCTNUMBER IN (" + string.Join(", ", names) + @")
             if (row == null || Convert.ToString(row["ITEMSCOPE"]) != ItemButtonText) return;
 
             using (CP_PromoCategoryPopup dlg = new CP_PromoCategoryPopup(
-                "Item Dibutuhkan", Convert.ToString(row["DISCNAME"]), LoadRequiredItems(Convert.ToString(row["PROMOID"]))))
+                "Item Berlaku", Convert.ToString(row["DISCNAME"]), LoadRequiredItems(Convert.ToString(row["PROMOID"]))))
             {
                 dlg.ShowDialog(this);
             }
@@ -718,6 +770,14 @@ ORDER BY l.ITEMID",
             DataRowView row = dataGridHeader.Rows[e.RowIndex].DataBoundItem as DataRowView;
             if (row == null) return;
 
+            // other journal while an item promo is active: grey row, "Tidak Tersedia" - Yonathan 03122026
+            if (IsJournalLocked(Convert.ToString(row["PROMOID"])))
+            {
+                e.CellStyle.BackColor = e.CellStyle.SelectionBackColor = Color.FromArgb(225, 225, 225);
+                e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = Color.Gray;
+                if (e.ColumnIndex == colJPilih.Index) { e.Value = "Tidak Tersedia"; e.FormattingApplied = true; return; }
+            }
+
             if (e.ColumnIndex == colJPilih.Index)
             {
                 bool selected = Convert.ToString(row["PROMOID"]) == _selectedPromoId;
@@ -749,6 +809,7 @@ ORDER BY l.ITEMID",
             if (row == null) return;
 
             string promoId = Convert.ToString(row["PROMOID"]);
+            if (IsJournalLocked(promoId)) return;   // other journal while an item promo is active - Yonathan 03122026
             if (promoId != _selectedPromoId)
                 SelectPromo(promoId);
         }
@@ -784,7 +845,15 @@ ORDER BY l.ITEMID",
             if (row == null) return;
 
             if (!CheckMinimumPurchase()) return;   // cart below the promo's minimum: show the warning, stay here
-            if (!CheckCartCategory()) return;      // no cart item in the promo's categories: show the warning, stay here
+            // Specific items mapped -> check the items only (same item = same category); otherwise check the categories - Yonathan 03122026
+            if (LoadRequiredItems(_selectedPromoId).Count > 0)
+            {
+                if (!CheckCartItems()) return;     // no mapped specific item in the cart: show the warning, stay here
+            }
+            else
+            {
+                if (!CheckCartCategory()) return;  // no cart item in the promo's categories: show the warning, stay here
+            }
 
             SelectedDiscType = CurrentDiscType;
             SelectedPromoId = _selectedPromoId;
@@ -1273,25 +1342,17 @@ WHERE TENDERTYPEID = @TENDERTYPEID AND DATAAREAID = @DATAAREAID",
         // Removes every promo except the applied one from the journal table. When the applied promo is not in
         // the table (for example it expired meanwhile) nothing is removed, so the cashier is never left
         // with an empty list.
+        // Spec 8.3: other journals stay listed but greyed out ("Tidak Tersedia") - Yonathan 03122026
+        private string _lockedPromoId;
+
         private void KeepOnlyAppliedPromo(DataTable journal)
         {
-            if (journal == null || journal.Rows.Count == 0) return;
+            _lockedPromoId = GetAppliedItemPromoId();   // rows are kept, CellFormatting greys the others out
+        }
 
-            string applied = GetAppliedItemPromoId();
-            if (string.IsNullOrEmpty(applied)) return;
-
-            bool found = false;
-            foreach (DataRow r in journal.Rows)
-            {
-                if (Convert.ToString(r["PROMOID"]) == applied) { found = true; break; }
-            }
-            if (!found) return;
-
-            for (int i = journal.Rows.Count - 1; i >= 0; i--)
-            {
-                if (Convert.ToString(journal.Rows[i]["PROMOID"]) != applied) journal.Rows[i].Delete();
-            }
-            journal.AcceptChanges();
+        private bool IsJournalLocked(string promoId)
+        {
+            return !string.IsNullOrEmpty(_lockedPromoId) && promoId != _lockedPromoId;
         }
 
         // All promo ids of item promos (any period / status): used to tell "promo line" from "regular line".
@@ -1374,6 +1435,98 @@ WHERE TENDERTYPEID = @TENDERTYPEID AND DATAAREAID = @DATAAREAID",
             }
 
             return tx;
+        }
+
+        // Function name of the getTotalSold API in CPURLCONFIG (FUNCNAME). - Yonathan 07122026
+        private const string FuncNameGetTotalSold = "getTotalSoldPromo";
+
+        // Terjual column: total qty sold per item under this promo, from API getTotalSold
+        // (POST { PROMODISCOUNTCODE, ITEMID[] } -> response_data.ITEMS[] { ITEMID, TOTALQTYSOLD }).
+        // Items not returned by the API, or any API failure, keep 0 so the screen still opens. - Yonathan 07122026
+        private void FillSoldFromApi(DataTable table, string promoId)
+        {
+            if (table == null || table.Rows.Count == 0 || string.IsNullOrEmpty(promoId)) return;
+
+            foreach (DataRow row in table.Rows) row["SOLD"] = 0m;
+
+            try
+            {
+                string url = new APIAccess.APIAccessClass().getURLAPIByFuncName(FuncNameGetTotalSold);
+                if (string.IsNullOrEmpty(url))
+                {
+                    LSRetailPosis.ApplicationLog.Log("CP_PromoDiscNew.FillSoldFromApi",
+                        "Function not found: " + FuncNameGetTotalSold, LSRetailPosis.LogTraceLevel.Error);
+                    return;
+                }
+
+                List<string> itemIds = table.Rows.Cast<DataRow>()
+                    .Select(r => Convert.ToString(r["ID"]))
+                    .Where(id => !string.IsNullOrEmpty(id))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (itemIds.Count == 0) return;
+
+                var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
+                string body = serializer.Serialize(new Dictionary<string, object>
+                {
+                    { "PROMODISCOUNTCODE", promoId },
+                    { "ITEMID", itemIds }
+                });
+
+                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12
+                    | System.Net.SecurityProtocolType.Tls11 | System.Net.SecurityProtocolType.Tls;
+
+                System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+                request.Method = "POST";
+                request.ContentType = "application/json";
+                request.Headers.Add("Authorization", "PFM");
+                request.Timeout = 15000;
+
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(body);
+                request.ContentLength = bytes.Length;
+                using (System.IO.Stream stream = request.GetRequestStream())
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+
+                string json;
+                using (System.Net.HttpWebResponse response = (System.Net.HttpWebResponse)request.GetResponse())
+                using (System.IO.StreamReader reader = new System.IO.StreamReader(response.GetResponseStream()))
+                {
+                    json = reader.ReadToEnd();
+                }
+
+                // response_data is an object on success but "" on error, so read it loosely
+                Dictionary<string, object> root = serializer.Deserialize<Dictionary<string, object>>(json);
+                if (root == null || (root.ContainsKey("error") && Convert.ToBoolean(root["error"]))) return;
+
+                Dictionary<string, object> data = root.ContainsKey("response_data")
+                    ? root["response_data"] as Dictionary<string, object> : null;
+                System.Collections.ArrayList items = data != null && data.ContainsKey("ITEMS")
+                    ? data["ITEMS"] as System.Collections.ArrayList : null;
+                if (items == null) return;
+
+                Dictionary<string, decimal> soldByItem = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                foreach (object o in items)
+                {
+                    Dictionary<string, object> item = o as Dictionary<string, object>;
+                    if (item == null || !item.ContainsKey("ITEMID")) continue;
+                    decimal qty = item.ContainsKey("TOTALQTYSOLD") && item["TOTALQTYSOLD"] != null
+                        ? Convert.ToDecimal(item["TOTALQTYSOLD"], CultureInfo.InvariantCulture) : 0m;
+                    soldByItem[Convert.ToString(item["ITEMID"])] = qty;
+                }
+
+                foreach (DataRow row in table.Rows)
+                {
+                    decimal qty;
+                    if (soldByItem.TryGetValue(Convert.ToString(row["ID"]), out qty)) row["SOLD"] = qty;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Terjual stays 0; the error is logged, the promo screen still works
+                LSRetailPosis.ApplicationLog.Log("CP_PromoDiscNew.FillSoldFromApi", ex.ToString(), LSRetailPosis.LogTraceLevel.Error);
+            }
         }
 
         // Harga column: price of every listed item from the POS price service (same call the item search
@@ -1605,18 +1758,16 @@ WHERE TENDERTYPEID = @TENDERTYPEID AND DATAAREAID = @DATAAREAID",
                 new SqlParameter("@DATAAREAID", ApplicationSettings.Database.DATAAREAID),
                 new SqlParameter("@INVENTLOCATION", ApplicationSettings.Terminal.InventLocationId ?? string.Empty));
 
-            string text;
-            if (dt.Rows.Count == 0)
+            // "Metode Pembayaran Berlaku" popup (spec 10) - Yonathan 03122026
+            List<string> names = new List<string>();
+            foreach (DataRow r in dt.Rows) names.Add(Convert.ToString(r[0]));
+            if (names.Count == 0) names.Add("Semua metode pembayaran");
+            DataRow j = FindJournalRow(promoId);
+            using (CP_PromoCategoryPopup dlg = new CP_PromoCategoryPopup("Metode Pembayaran Berlaku",
+                       j == null ? promoId : Convert.ToString(j["DISCNAME"]), names))
             {
-                text = "Semua metode pembayaran berlaku.";
+                dlg.ShowDialog(this);
             }
-            else
-            {
-                string[] ids = new string[dt.Rows.Count];
-                for (int i = 0; i < ids.Length; i++) ids[i] = Convert.ToString(dt.Rows[i][0]);
-                text = "Metode pembayaran: " + string.Join(", ", ids);
-            }
-            MessageBox.Show(text, promoId, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void btnClose_Click(object sender, EventArgs e)

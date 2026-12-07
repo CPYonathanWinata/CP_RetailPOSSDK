@@ -209,6 +209,10 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 				}
 			}
 
+			//START ADD CP_KONSYINYASIPOS - Yonathan 02122026
+			CPInsertKonsinyasiTrans(posTransaction, sqlTransaction);
+			//END
+
 			//Example:
 			//if (posTransaction is IRetailTransaction)
 			//{
@@ -221,6 +225,99 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 			//    }
 			//}
 		}
+
+		//START ADD CP_KONSYINYASIPOS - Yonathan 02122026
+		/// <summary>
+		/// Writes consignment lines (item group CP_ISAUTOPURCHFROMSALES = 1 and item + warehouse in ax.CPITEMLOCATION)
+		/// of the final cart into ax.CPITEMKONSINYIASITRANS, one row per ITEMID with summed quantity.
+		/// Runs inside the POS save transaction: any exception rolls back the whole POS save.
+		/// Existing rows for the transaction are deleted first so a repeated save does not duplicate.
+		/// </summary>
+		private void CPInsertKonsinyasiTrans(IPosTransaction posTransaction, SqlTransaction sqlTransaction)
+		{
+			RetailTransaction retailTransaction = posTransaction as RetailTransaction;
+			if (retailTransaction == null || retailTransaction.EntryStatus != PosTransaction.TransactionStatus.Normal)
+			{
+				return;
+			}
+
+			string transactionId = retailTransaction.TransactionId;
+			string storeId = retailTransaction.StoreId;
+			string warehouse = ApplicationSettings.Terminal.InventLocationId;
+			string dataAreaId = ApplicationSettings.Database.DATAAREAID;
+			DateTime transDate = retailTransaction.BeginDateTime.Date;
+
+			// final cart: skip voided lines, sum quantity per item
+			Dictionary<string, decimal> qtyPerItem = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+			foreach (SaleLineItem line in retailTransaction.SaleItems)
+			{
+				if (line.Voided || string.IsNullOrEmpty(line.ItemId))
+				{
+					continue;
+				}
+
+				if (qtyPerItem.ContainsKey(line.ItemId))
+				{
+					qtyPerItem[line.ItemId] += line.Quantity;
+				}
+				else
+				{
+					qtyPerItem[line.ItemId] = line.Quantity;
+				}
+			}
+
+			string deleteString = @"DELETE FROM ax.CPITEMKONSINYIASITRANS
+									WHERE TRANSACTIONID = @TRANSACTIONID
+									  AND STOREID = @STOREID
+									  AND DATAAREAID = @DATAAREAID";
+
+			using (SqlCommand sqlCmd = new SqlCommand(deleteString, sqlTransaction.Connection, sqlTransaction))
+			{
+				sqlCmd.Parameters.AddWithValue("@TRANSACTIONID", transactionId);
+				sqlCmd.Parameters.AddWithValue("@STOREID", storeId);
+				sqlCmd.Parameters.AddWithValue("@DATAAREAID", dataAreaId);
+				sqlCmd.ExecuteNonQuery();
+			}
+
+			// inserts only when the item is a consignment item allowed for this warehouse; otherwise inserts nothing
+			string insertString = @"INSERT INTO ax.CPITEMKONSINYIASITRANS
+										(QTY, STOREID, TRANSACTIONID, TRANSDATE, ITEMID, WAREHOUSE, DATAAREAID, PARTITION)
+									SELECT TOP 1 @QTY, @STOREID, @TRANSACTIONID, @TRANSDATE, @ITEMID, @WAREHOUSE, @DATAAREAID, L.PARTITION
+									FROM ax.INVENTITEMGROUPITEM GI
+									INNER JOIN ax.INVENTITEMGROUP G
+										ON G.ITEMGROUPID = GI.ITEMGROUPID
+										AND G.DATAAREAID = GI.ITEMGROUPDATAAREAID
+									INNER JOIN ax.CPITEMLOCATION L
+										ON L.ITEMID = GI.ITEMID
+										AND L.INVENTLOCATIONID = @WAREHOUSE
+										AND L.DATAAREAID = @DATAAREAID
+									WHERE GI.ITEMID = @ITEMID
+									  AND GI.ITEMDATAAREAID = @DATAAREAID
+									  AND G.CP_ISAUTOPURCHFROMSALES = 1";
+
+			foreach (KeyValuePair<string, decimal> item in qtyPerItem)
+			{
+				if (item.Value == 0)
+				{
+					continue;
+				}
+
+				using (SqlCommand sqlCmd = new SqlCommand(insertString, sqlTransaction.Connection, sqlTransaction))
+				{
+					sqlCmd.Parameters.AddWithValue("@QTY", item.Value);
+					sqlCmd.Parameters.AddWithValue("@STOREID", storeId);
+					sqlCmd.Parameters.AddWithValue("@TRANSACTIONID", transactionId);
+					sqlCmd.Parameters.AddWithValue("@TRANSDATE", transDate);
+					sqlCmd.Parameters.AddWithValue("@ITEMID", item.Key);
+					sqlCmd.Parameters.AddWithValue("@WAREHOUSE", warehouse);
+					sqlCmd.Parameters.AddWithValue("@DATAAREAID", dataAreaId);
+					sqlCmd.ExecuteNonQuery();
+				}
+			}
+
+			ApplicationLog.Log("TransactionTriggers.CPInsertKonsinyasiTrans", "Consignment lines saved for " + transactionId, LogTraceLevel.Trace);
+		}
+		//END
 
 		public void PreEndTransaction(IPreTriggerResult preTriggerResult, IPosTransaction posTransaction)
 		{
@@ -349,6 +446,7 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 				//added customization by yonathan 08/09/2022
 				//loop through all of the item transaction
 				AddItemTransaction(posTransaction); //disable this for PRJ
+				AddItemTransactionPromo(posTransaction); //CPPROMODISCNEW - Yonathan 07122026
 				//end added
 
                 //add by yonathan to update receiptid on giftcard 10092024
@@ -370,6 +468,10 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
                 //end
                 
                 updateDiscountRounding();
+
+                //START CPNOMORANTRIAN - Yonathan 02122026
+                CPPrintNomorAntrian(posTransaction);
+                //END
 			}
 
             //pay the CPIZONEPRABAYAR TOKEN - 06012026 - Yonathan
@@ -1869,6 +1971,154 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 //            }
 		}
 
+        //START CPNOMORANTRIAN - Yonathan 04122026
+        private const int CP_NOMORANTRIAN_DUMMY = 7;
+
+        /// <summary>
+        /// After the transaction is committed and the receipt printed: if it has at least one KIT item,
+        /// get the queue number (reuse the stored one if any), save it, then print the queue number slip
+        /// and the Food Prep Slip via APIAccess.CPNomorAntrianPrint. Never throws; the transaction is already saved.
+        /// </summary>
+        private void CPPrintNomorAntrian(IPosTransaction posTransaction)
+        {
+            RetailTransaction trans = posTransaction as RetailTransaction;
+            if (trans == null || trans.EntryStatus != PosTransaction.TransactionStatus.Normal)
+            {
+                return;
+            }
+
+            try
+            {
+                SqlConnection connection = ApplicationSettings.Database.LocalConnection;
+                string dataAreaId = ApplicationSettings.Database.DATAAREAID;
+
+                List<APIAccess.CPNomorAntrianPrint.KitLine> kitLines = new List<APIAccess.CPNomorAntrianPrint.KitLine>();
+                foreach (SaleLineItem line in trans.SaleItems)
+                {
+                    if (line.Voided || line.Quantity <= 0 || string.IsNullOrEmpty(line.ItemId))
+                    {
+                        continue;
+                    }
+
+                    if (APIAccess.CPNomorAntrianPrint.IsKitItem(connection, line.ItemId, dataAreaId))
+                    {
+                        APIAccess.CPNomorAntrianPrint.KitLine kitLine = new APIAccess.CPNomorAntrianPrint.KitLine();
+                        kitLine.Qty = line.Quantity;
+                        kitLine.Name = line.Description;
+                        kitLines.Add(kitLine);
+                    }
+                }
+
+                if (kitLines.Count == 0)
+                {
+                    return; // no KIT: standard receipt only
+                }
+
+                // already stored (retry) -> reuse, no new number
+                int nomor = APIAccess.CPNomorAntrianPrint.GetNomorAntrianLocal(connection, trans.TransactionId, trans.StoreId, trans.TerminalId, dataAreaId);
+                if (nomor == 0)
+                {
+                    nomor = CPRequestNomorAntrian(trans);
+                    if (nomor <= 0)
+                    {
+                        Application.Services.Dialog.ShowMessage("Nomor antrian gagal diambil.", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    CPSaveNomorAntrian(trans, nomor);
+                }
+
+                APIAccess.CPNomorAntrianPrint.PrintAll(nomor, trans.BeginDateTime, kitLines,
+                    delegate(string text) { Application.Services.Peripherals.Printer.PrintReceipt(text); });
+            }
+            catch (Exception ex)
+            {
+                LSRetailPosis.ApplicationExceptionHandler.HandleException(this.ToString(), ex);
+            }
+        }
+
+        /// <summary>
+        /// Gets the queue number for this KIT transaction.
+        /// TEMPORARY: fixed at 7 until the queue number API is available.
+        /// </summary>
+        private int CPRequestNomorAntrian(RetailTransaction trans)
+        {
+            // TODO CPNOMORANTRIAN (API not built yet): get the number from the API.
+            // string url = new APIAccess.APIAccessClass().getURLAPIByFuncName("GetNomorAntrian");
+            // var response = APIAccess.APIFunction.NomorAntrianAPI.getNomorAntrian(
+            //                    url, ApplicationSettings.Database.DATAAREAID,
+            //                    trans.StoreId, trans.TerminalId, trans.TransactionId);
+            // if (response == null || response.error) return 0;
+            // return response.nomor;
+
+            ApplicationLog.Log("TransactionTriggers.CPRequestNomorAntrian",
+                "DUMMY nomor antrian " + CP_NOMORANTRIAN_DUMMY + " for " + trans.TransactionId, LogTraceLevel.Trace);
+            return CP_NOMORANTRIAN_DUMMY;
+        }
+
+        /// <summary>
+        /// After commit: store the transaction's queue number locally and send it to the API.
+        /// The local save makes Show Journal reprint use the same number.
+        /// </summary>
+        private void CPSaveNomorAntrian(RetailTransaction trans, int nomor)
+        {
+            CPSaveNomorAntrianLocal(trans, nomor);
+            CPSaveNomorAntrianApi(trans, nomor);
+        }
+
+        /// <summary>Placeholder: tell the API the number was used, so it can advance NextNumber.</summary>
+        private void CPSaveNomorAntrianApi(RetailTransaction trans, int nomor)
+        {
+            // TODO CPNOMORANTRIAN (API not built yet):
+            // string url = new APIAccess.APIAccessClass().getURLAPIByFuncName("SaveNomorAntrian");
+            // APIAccess.APIFunction.NomorAntrianAPI.saveNomorAntrian(
+            //     url, ApplicationSettings.Database.DATAAREAID,
+            //     trans.StoreId, trans.TerminalId, trans.TransactionId, nomor);
+            // Failure here must not block printing: log only.
+
+            ApplicationLog.Log("TransactionTriggers.CPSaveNomorAntrianApi",
+                "PLACEHOLDER save nomor antrian " + nomor + " for " + trans.TransactionId, LogTraceLevel.Trace);
+        }
+
+        private void CPSaveNomorAntrianLocal(RetailTransaction trans, int nomor)
+        {
+            SqlConnection connection = ApplicationSettings.Database.LocalConnection;
+            string query = @"UPDATE ax.CPRETAILTRANSACTIONTABLEEXT SET CP_ANTRIAN = @CP_ANTRIAN
+                             WHERE TRANSACTIONID = @TRANSACTIONID AND STORE = @STORE
+                               AND TERMINAL = @TERMINAL AND DATAAREAID = @DATAAREAID;
+                             IF @@ROWCOUNT = 0
+                                 INSERT INTO ax.CPRETAILTRANSACTIONTABLEEXT
+                                     (RECEIPTID, STORE, TERMINAL, TRANSACTIONID, TRANSDATE, CP_ANTRIAN, DATAAREAID, PARTITION)
+                                 VALUES
+                                     (@RECEIPTID, @STORE, @TERMINAL, @TRANSACTIONID, @TRANSDATE, @CP_ANTRIAN, @DATAAREAID, 1);";
+            try
+            {
+                if (connection.State != ConnectionState.Open)
+                {
+                    connection.Open();
+                }
+
+                using (SqlCommand cmd = new SqlCommand(query, connection))
+                {
+                    cmd.Parameters.AddWithValue("@CP_ANTRIAN", nomor);
+                    cmd.Parameters.AddWithValue("@RECEIPTID", trans.ReceiptId ?? string.Empty);
+                    cmd.Parameters.AddWithValue("@STORE", trans.StoreId);
+                    cmd.Parameters.AddWithValue("@TERMINAL", trans.TerminalId);
+                    cmd.Parameters.AddWithValue("@TRANSACTIONID", trans.TransactionId);
+                    cmd.Parameters.AddWithValue("@TRANSDATE", trans.BeginDateTime.Date);
+                    cmd.Parameters.AddWithValue("@DATAAREAID", ApplicationSettings.Database.DATAAREAID);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            finally
+            {
+                if (connection.State != ConnectionState.Closed)
+                {
+                    connection.Close();
+                }
+            }
+        }
+        //END
+
         private void writeDPPTransExtended(IPosTransaction posTransaction)
         {
             SqlConnection connection = LSRetailPosis.Settings.ApplicationSettings.Database.LocalConnection;
@@ -2262,6 +2512,134 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 			}
 			return Folder.Substring(1);
 		}
+
+        //START CPPROMODISCNEW - send item promo sales to API addItemMultiple - Yonathan 07122026
+        // Only lines that got an item promo (Promo Discount New): line.Comment = PROMOID of an active
+        // ax.CPPROMODISCOUNTHEADER with DISCOUNTTYPE = 2. Qty is summed per promo + item (RECEIPTID + ITEMID is unique).
+        // Runs after the transaction is saved, so any failure is only logged and never thrown.
+        public void AddItemTransactionPromo(IPosTransaction posTransaction)
+        {
+            const string functionName = "addItemMultiplePromo";
+            const int DISCTYPE_ITEM = 2;
+
+            try
+            {
+                RetailTransaction retailTransaction = posTransaction as RetailTransaction;
+                if (retailTransaction == null || string.IsNullOrEmpty(retailTransaction.ReceiptId)) return;
+
+                // promo id -> (item id -> qty sold)
+                Dictionary<string, Dictionary<string, decimal>> qtyByPromo = new Dictionary<string, Dictionary<string, decimal>>(StringComparer.OrdinalIgnoreCase);
+                foreach (SaleLineItem line in retailTransaction.SaleItems)
+                {
+                    if (line.Voided || string.IsNullOrEmpty(line.Comment) || string.IsNullOrEmpty(line.ItemId)) continue;
+
+                    Dictionary<string, decimal> items;
+                    if (!qtyByPromo.TryGetValue(line.Comment, out items)) 
+                    {
+                        items = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+                        qtyByPromo.Add(line.Comment, items);
+                    }
+                    decimal current;
+                    items.TryGetValue(line.ItemId, out current);
+                    items[line.ItemId] = current + Math.Abs(line.Quantity);
+                }
+                if (qtyByPromo.Count == 0) return;
+
+                // keep only the comments that really are item promos of Promo Discount New
+                HashSet<string> itemPromoIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                SqlConnection connection = LSRetailPosis.Settings.ApplicationSettings.Database.LocalConnection;
+                try
+                {
+                    if (connection.State != ConnectionState.Open) connection.Open();
+
+                    foreach (string promoId in qtyByPromo.Keys)
+                    {
+                        using (SqlCommand command = new SqlCommand(@"SELECT TOP 1 1 FROM ax.CPPROMODISCOUNTHEADER
+                                WHERE PROMOID = @PROMOID AND DATAAREAID = @DATAAREAID AND DISCOUNTTYPE = @DISCOUNTTYPE", connection))
+                        {
+                            command.Parameters.AddWithValue("@PROMOID", promoId);
+                            command.Parameters.AddWithValue("@DATAAREAID", Application.Settings.Database.DataAreaID);
+                            command.Parameters.AddWithValue("@DISCOUNTTYPE", DISCTYPE_ITEM);
+                            if (command.ExecuteScalar() != null) itemPromoIds.Add(promoId);
+                        }
+                    }
+                }
+                finally
+                {
+                    if (connection.State != ConnectionState.Closed) connection.Close();
+                }
+                if (itemPromoIds.Count == 0) return;
+
+                // body: [ { RECEIPTID, PROMODISCOUNTCODE, ITEMS: [ { ITEMID, QTYSOLD } ] } ]
+                List<Dictionary<string, object>> body = new List<Dictionary<string, object>>();
+                foreach (KeyValuePair<string, Dictionary<string, decimal>> promo in qtyByPromo)
+                {
+                    if (!itemPromoIds.Contains(promo.Key)) continue;
+
+                    List<Dictionary<string, object>> items = new List<Dictionary<string, object>>();
+                    foreach (KeyValuePair<string, decimal> item in promo.Value)
+                    {
+                        if (item.Value <= 0) continue;
+                        items.Add(new Dictionary<string, object>
+                        {
+                            { "ITEMID", item.Key },
+                            { "QTYSOLD", Math.Round(item.Value, 3) }
+                        });
+                    }
+                    if (items.Count == 0) continue;
+
+                    body.Add(new Dictionary<string, object>
+                    {
+                        { "RECEIPTID", retailTransaction.ReceiptId },
+                        { "PROMODISCOUNTCODE", promo.Key },
+                        { "ITEMS", items }
+                    });
+                }
+                if (body.Count == 0) return;
+
+                string url = new APIAccess.APIAccessClass().getURLAPIByFuncName(functionName);
+                if (string.IsNullOrEmpty(url))
+                {
+                    LSRetailPosis.ApplicationLog.Log("TransactionTriggers.AddItemTransactionPromo",
+                        "Function not found: " + functionName, LSRetailPosis.LogTraceLevel.Error);
+                    return;
+                }
+
+                string json = new JavaScriptSerializer().Serialize(body);
+
+                ServicePointManager.Expect100Continue = true;
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
+
+                HttpWebRequest httpRequest = (HttpWebRequest)WebRequest.Create(url);
+                httpRequest.Method = "POST";
+                httpRequest.ContentType = "application/json";
+                httpRequest.Headers.Add("Authorization", "PFM");
+                httpRequest.Timeout = 15000;
+
+                byte[] bytes = Encoding.UTF8.GetBytes(json);
+                httpRequest.ContentLength = bytes.Length;
+                using (Stream stream = httpRequest.GetRequestStream())
+                {
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+
+                string result;
+                using (HttpWebResponse httpResponse = (HttpWebResponse)httpRequest.GetResponse())
+                using (StreamReader streamReader = new StreamReader(httpResponse.GetResponseStream()))
+                {
+                    result = streamReader.ReadToEnd();
+                }
+
+                LSRetailPosis.ApplicationLog.Log("TransactionTriggers.AddItemTransactionPromo",
+                    "Receipt " + retailTransaction.ReceiptId + " request: " + json + " response: " + result, LSRetailPosis.LogTraceLevel.Trace);
+            }
+            catch (Exception ex)
+            {
+                // the transaction is already saved: log only, never block the cashier
+                LSRetailPosis.ApplicationLog.Log("TransactionTriggers.AddItemTransactionPromo", ex.ToString(), LSRetailPosis.LogTraceLevel.Error);
+            }
+        }
+        //END CPPROMODISCNEW
 
 		public void AddItemTransaction(IPosTransaction posTransaction) //custom by yonathan
 		{

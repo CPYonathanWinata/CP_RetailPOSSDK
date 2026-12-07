@@ -43,6 +43,7 @@ namespace Microsoft.Dynamics.Retail.Pos.Dialog.WinFormsTouch
     using TransactionStatus = LSRetailPosis.Transaction.PosTransaction.TransactionStatus;
     using TypeOfTransaction = LSRetailPosis.Transaction.PosTransaction.TypeOfTransaction;
     using LSRetailPosis.POSProcesses.Common;
+    using System.Data.SqlClient; // CPNOMORANTRIAN - Yonathan 04122026
 
     /// <summary>
     /// Summary description for frmJournal.
@@ -1753,6 +1754,10 @@ namespace Microsoft.Dynamics.Retail.Pos.Dialog.WinFormsTouch
                     //transSys.PrintTransaction(transaction, true, true); //prevent open journal 19052026 - yonathan
 
                     Application.Services.Printing.PrintReceipt(FormType.Receipt, transaction, true);
+
+                    //START CPNOMORANTRIAN - Yonathan 04122026
+                    CPReprintNomorAntrian(transaction);
+                    //END
                 }
             }
             catch (Exception ex)
@@ -1761,6 +1766,63 @@ namespace Microsoft.Dynamics.Retail.Pos.Dialog.WinFormsTouch
                 throw;
             }
         }
+
+        //START CPNOMORANTRIAN - Yonathan 04122026
+        /// <summary>
+        /// Reprint the queue number slip and Food Prep Slip using the stored CP_ANTRIAN.
+        /// Never requests a new number (NextNumber is unchanged).
+        /// </summary>
+        private void CPReprintNomorAntrian(IPosTransaction transaction)
+        {
+            RetailTransaction trans = transaction as RetailTransaction;
+            if (trans == null)
+            {
+                return;
+            }
+
+            try
+            {
+                SqlConnection connection = ApplicationSettings.Database.LocalConnection;
+                string dataAreaId = ApplicationSettings.Database.DATAAREAID;
+
+                List<APIAccess.CPNomorAntrianPrint.KitLine> kitLines = new List<APIAccess.CPNomorAntrianPrint.KitLine>();
+                foreach (SaleLineItem line in trans.SaleItems)
+                {
+                    if (line.Voided || line.Quantity <= 0 || string.IsNullOrEmpty(line.ItemId))
+                    {
+                        continue;
+                    }
+
+                    if (APIAccess.CPNomorAntrianPrint.IsKitItem(connection, line.ItemId, dataAreaId))
+                    {
+                        APIAccess.CPNomorAntrianPrint.KitLine kitLine = new APIAccess.CPNomorAntrianPrint.KitLine();
+                        kitLine.Qty = line.Quantity;
+                        kitLine.Name = line.Description;
+                        kitLines.Add(kitLine);
+                    }
+                }
+
+                if (kitLines.Count == 0)
+                {
+                    return; // no KIT: standard receipt only
+                }
+
+                int nomor = APIAccess.CPNomorAntrianPrint.GetNomorAntrianLocal(connection, trans.TransactionId, trans.StoreId, trans.TerminalId, dataAreaId);
+                if (nomor == 0)
+                {
+                    return; // never assigned: don't request a new one on reprint
+                }
+
+                APIAccess.CPNomorAntrianPrint.PrintAll(nomor, trans.BeginDateTime, kitLines,
+                    delegate(string text) { Application.Services.Peripherals.Printer.PrintReceipt(text); });
+            }
+            catch (Exception ex)
+            {
+                // The receipt reprint already succeeded; don't fail the journal action
+                LSRetailPosis.ApplicationExceptionHandler.HandleException(this.ToString(), ex);
+            }
+        }
+        //END
 
         private void PrintGiftReceipt(PosTransaction retailTransaction)
         {

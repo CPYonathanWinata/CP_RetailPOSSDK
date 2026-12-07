@@ -525,7 +525,7 @@ namespace Microsoft.Dynamics.Retail.Pos.PaymentTriggers
                                                                   THEN 0 ELSE 1 END,
                                                              tt.CHANNEL) t
                                        WHERE pm.DATAAREAID = @DATAAREAID
-                                         AND h.DISCOUNTTYPE = 1
+                                         AND h.DISCOUNTTYPE = 2   -- item promo (1 = payment) - Yonathan 03122026
                                          AND pm.PROMOID IN (" + string.Join(", ", names) + ")";
 
                 using (SqlCommand command = new SqlCommand(queryString, connection))
