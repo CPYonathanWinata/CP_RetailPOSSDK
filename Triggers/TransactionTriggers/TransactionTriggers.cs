@@ -209,6 +209,10 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 				}
 			}
 
+			//START ADD CP_KONSYINYASIPOS - Yonathan 02122026
+			CPInsertKonsinyasiTrans(posTransaction, sqlTransaction);
+			//END
+
 			//Example:
 			//if (posTransaction is IRetailTransaction)
 			//{
@@ -221,6 +225,99 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 			//    }
 			//}
 		}
+
+		//START ADD CP_KONSYINYASIPOS - Yonathan 02122026
+		/// <summary>
+		/// Writes consignment lines (item group CP_ISAUTOPURCHFROMSALES = 1 and item + warehouse in ax.CPITEMLOCATION)
+		/// of the final cart into ax.CPITEMKONSINYIASITRANS, one row per ITEMID with summed quantity.
+		/// Runs inside the POS save transaction: any exception rolls back the whole POS save.
+		/// Existing rows for the transaction are deleted first so a repeated save does not duplicate.
+		/// </summary>
+		private void CPInsertKonsinyasiTrans(IPosTransaction posTransaction, SqlTransaction sqlTransaction)
+		{
+			RetailTransaction retailTransaction = posTransaction as RetailTransaction;
+			if (retailTransaction == null || retailTransaction.EntryStatus != PosTransaction.TransactionStatus.Normal)
+			{
+				return;
+			}
+
+			string transactionId = retailTransaction.TransactionId;
+			string storeId = retailTransaction.StoreId;
+			string warehouse = ApplicationSettings.Terminal.InventLocationId;
+			string dataAreaId = ApplicationSettings.Database.DATAAREAID;
+			DateTime transDate = retailTransaction.BeginDateTime.Date;
+
+			// final cart: skip voided lines, sum quantity per item
+			Dictionary<string, decimal> qtyPerItem = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+			foreach (SaleLineItem line in retailTransaction.SaleItems)
+			{
+				if (line.Voided || string.IsNullOrEmpty(line.ItemId))
+				{
+					continue;
+				}
+
+				if (qtyPerItem.ContainsKey(line.ItemId))
+				{
+					qtyPerItem[line.ItemId] += line.Quantity;
+				}
+				else
+				{
+					qtyPerItem[line.ItemId] = line.Quantity;
+				}
+			}
+
+			string deleteString = @"DELETE FROM ax.CPITEMKONSINYIASITRANS
+									WHERE TRANSACTIONID = @TRANSACTIONID
+									  AND STOREID = @STOREID
+									  AND DATAAREAID = @DATAAREAID";
+
+			using (SqlCommand sqlCmd = new SqlCommand(deleteString, sqlTransaction.Connection, sqlTransaction))
+			{
+				sqlCmd.Parameters.AddWithValue("@TRANSACTIONID", transactionId);
+				sqlCmd.Parameters.AddWithValue("@STOREID", storeId);
+				sqlCmd.Parameters.AddWithValue("@DATAAREAID", dataAreaId);
+				sqlCmd.ExecuteNonQuery();
+			}
+
+			// inserts only when the item is a consignment item allowed for this warehouse; otherwise inserts nothing
+			string insertString = @"INSERT INTO ax.CPITEMKONSINYIASITRANS
+										(QTY, STOREID, TRANSACTIONID, TRANSDATE, ITEMID, WAREHOUSE, DATAAREAID, PARTITION)
+									SELECT TOP 1 @QTY, @STOREID, @TRANSACTIONID, @TRANSDATE, @ITEMID, @WAREHOUSE, @DATAAREAID, L.PARTITION
+									FROM ax.INVENTITEMGROUPITEM GI
+									INNER JOIN ax.INVENTITEMGROUP G
+										ON G.ITEMGROUPID = GI.ITEMGROUPID
+										AND G.DATAAREAID = GI.ITEMGROUPDATAAREAID
+									INNER JOIN ax.CPITEMLOCATION L
+										ON L.ITEMID = GI.ITEMID
+										AND L.INVENTLOCATIONID = @WAREHOUSE
+										AND L.DATAAREAID = @DATAAREAID
+									WHERE GI.ITEMID = @ITEMID
+									  AND GI.ITEMDATAAREAID = @DATAAREAID
+									  AND G.CP_ISAUTOPURCHFROMSALES = 1";
+
+			foreach (KeyValuePair<string, decimal> item in qtyPerItem)
+			{
+				if (item.Value == 0)
+				{
+					continue;
+				}
+
+				using (SqlCommand sqlCmd = new SqlCommand(insertString, sqlTransaction.Connection, sqlTransaction))
+				{
+					sqlCmd.Parameters.AddWithValue("@QTY", item.Value);
+					sqlCmd.Parameters.AddWithValue("@STOREID", storeId);
+					sqlCmd.Parameters.AddWithValue("@TRANSACTIONID", transactionId);
+					sqlCmd.Parameters.AddWithValue("@TRANSDATE", transDate);
+					sqlCmd.Parameters.AddWithValue("@ITEMID", item.Key);
+					sqlCmd.Parameters.AddWithValue("@WAREHOUSE", warehouse);
+					sqlCmd.Parameters.AddWithValue("@DATAAREAID", dataAreaId);
+					sqlCmd.ExecuteNonQuery();
+				}
+			}
+
+			ApplicationLog.Log("TransactionTriggers.CPInsertKonsinyasiTrans", "Consignment lines saved for " + transactionId, LogTraceLevel.Trace);
+		}
+		//END
 
 		public void PreEndTransaction(IPreTriggerResult preTriggerResult, IPosTransaction posTransaction)
 		{

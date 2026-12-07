@@ -20,7 +20,7 @@ using System.Data.SqlClient;
 using System.Web.Http;
 
 using System;
-using System.ServiceModel;
+using System.ServiceModel;  
 using System.Net;
 
 using LSRetailPosis;
@@ -189,6 +189,25 @@ namespace Microsoft.Dynamics.Retail.Pos.ItemTriggers
                 preTriggerResult.ContinueOperation = false;
                 return;
             }
+
+            //START ADD CP_KONSYINYASIPOS - Yonathan 02122026
+            if (!isConsignmentItemAllowed(saleLineItem.ItemId,
+                    LSRetailPosis.Settings.ApplicationSettings.Terminal.InventLocationId,
+                    Application.Settings.Database.DataAreaID))
+            {
+                using (frmMessage dialog = new frmMessage(
+                    "Item tidak dapat di transaksikan dikarenakan belum melakukan setting vendor , hubungi admin ho untuk pengecekan lebih lanjut.",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error))
+                {
+                    LSRetailPosis.POSProcesses.POSFormsManager.ShowPOSForm(dialog);
+                }
+                posTransaction.OperationCancelled = true;
+                preTriggerResult.ContinueOperation = false;
+                return;
+            }
+            //END
+
             //last before adding the item.
             RetailTransaction retailTransaction = (RetailTransaction)posTransaction;
             //check UOM and pricing
@@ -227,23 +246,90 @@ namespace Microsoft.Dynamics.Retail.Pos.ItemTriggers
                 }
             }*/
             //CPIZONEPRABAYAR - 05012026 - Yonathan
-            /*
-            if (APIAccess.APIAccessClass.isPlnTrans == true)
-            {
-                using (frmMessage dialog = new frmMessage(
-                       string.Format("Untuk transaksi token atau pembayaran tagihan PLN\ntidak bisa digabung dengan barang lain.\nSilakan selesaikan transaksi terlebih dahulu."),
+            //if (APIAccess.APIAccessClass.isPlnTrans == true)
+            //{
+            //    using (frmMessage dialog = new frmMessage(
+            //           string.Format("Untuk transaksi token atau pembayaran tagihan PLN\ntidak bisa digabung dengan barang lain.\nSilakan selesaikan transaksi terlebih dahulu."),
                             
-                       MessageBoxButtons.OK,
-                       MessageBoxIcon.Error))
+            //           MessageBoxButtons.OK,
+            //           MessageBoxIcon.Error))
+            //    {
+            //        LSRetailPosis.POSProcesses.POSFormsManager.ShowPOSForm(dialog);
+            //        posTransaction.OperationCancelled = true;
+            //        preTriggerResult.ContinueOperation = false;
+            //        return;
+            //    }
+            //}
+             
+        }
+
+        //START ADD CP_KONSYINYASIPOS - Yonathan 02122026
+        /// <summary>
+        /// Consignment validation: if the item's group has CP_ISAUTOPURCHFROMSALES = 1,
+        /// the item + warehouse pair must exist in ax.CPITEMLOCATION.
+        /// Returns true when the item may be added (flag 0, no item group, or pair found).
+        /// </summary>
+        private bool isConsignmentItemAllowed(string _itemId, string _warehouse, string _dataAreaId)
+        {
+            SqlConnection connection = LSRetailPosis.Settings.ApplicationSettings.Database.LocalConnection;
+            try
+            {
+                string queryString = @"SELECT TOP 1 G.CP_ISAUTOPURCHFROMSALES,
+                                    CASE WHEN EXISTS (SELECT 1 FROM ax.CPITEMLOCATION L
+                                                      WHERE L.ITEMID = GI.ITEMID
+                                                        AND L.INVENTLOCATIONID = @WAREHOUSE
+                                                        AND L.DATAAREAID = @DATAAREAID)
+                                         THEN 1 ELSE 0 END AS LOCATIONFOUND
+                                    FROM ax.INVENTITEMGROUPITEM GI
+                                    INNER JOIN ax.INVENTITEMGROUP G
+                                        ON G.ITEMGROUPID = GI.ITEMGROUPID
+                                        AND G.DATAAREAID = GI.ITEMGROUPDATAAREAID
+                                    WHERE GI.ITEMID = @ITEMID
+                                      AND GI.ITEMDATAAREAID = @DATAAREAID";
+
+                if (connection.State != ConnectionState.Open)
                 {
-                    LSRetailPosis.POSProcesses.POSFormsManager.ShowPOSForm(dialog);
-                    posTransaction.OperationCancelled = true;
-                    preTriggerResult.ContinueOperation = false;
-                    return;
+                    connection.Open();
                 }
+
+                using (SqlCommand command = new SqlCommand(queryString, connection))
+                {
+                    command.Parameters.AddWithValue("@ITEMID", _itemId);
+                    command.Parameters.AddWithValue("@WAREHOUSE", _warehouse);
+                    command.Parameters.AddWithValue("@DATAAREAID", _dataAreaId);
+
+                    using (SqlDataReader reader = command.ExecuteReader())
+                    {
+                        if (!reader.Read())
+                        {
+                            return true; // no item group found: follow existing POS flow
+                        }
+
+                        if (Convert.ToInt32(reader["CP_ISAUTOPURCHFROMSALES"]) != 1)
+                        {
+                            return true; // not a consignment item
+                        }
+
+                        return Convert.ToInt32(reader["LOCATIONFOUND"]) == 1;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LSRetailPosis.ApplicationExceptionHandler.HandleException(this.ToString(), ex);
+                throw;
+            }
+            finally
+            {
+                if (connection.State != ConnectionState.Closed)
+                {
+                    connection.Close();
+                }
+            }
             }*/
              
         }
+        //END
 
         public void PostSale(IPosTransaction posTransaction)
         {
@@ -464,20 +550,21 @@ namespace Microsoft.Dynamics.Retail.Pos.ItemTriggers
             }
 
             //CPIZONEPRABAYAR - 05012026 - Yonathan
-            if (APIAccess.APIAccessClass.isPlnTrans == true)
-            {
-                using (frmMessage dialog = new frmMessage(
-                     string.Format("Tidak bisa add barang lain/edit quantity untuk transaksi PLN.\nSilakan selesaikan transaksi terlebih dahulu."),
-
-                     MessageBoxButtons.OK,
-                     MessageBoxIcon.Error))
-                {
-                    LSRetailPosis.POSProcesses.POSFormsManager.ShowPOSForm(dialog);
-                    posTransaction.OperationCancelled = true;
-                    preTriggerResult.ContinueOperation = false;
-                    return;
-                }
-            }
+            //PLN check disabled - Yonathan 07122026
+            //if (APIAccess.APIAccessClass.isPlnTrans == true)
+            //{
+            //    using (frmMessage dialog = new frmMessage(
+            //         string.Format("Tidak bisa add barang lain/edit quantity untuk transaksi PLN.\nSilakan selesaikan transaksi terlebih dahulu."),
+            //
+            //         MessageBoxButtons.OK,
+            //         MessageBoxIcon.Error))
+            //    {
+            //        LSRetailPosis.POSProcesses.POSFormsManager.ShowPOSForm(dialog);
+            //        posTransaction.OperationCancelled = true;
+            //        preTriggerResult.ContinueOperation = false;
+            //        return;
+            //    }
+            //}
 
         }
 
