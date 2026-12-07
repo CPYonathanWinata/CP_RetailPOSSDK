@@ -467,6 +467,10 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
                 //end
                 
                 updateDiscountRounding();
+
+                //START CPNOMORANTRIAN - Yonathan 02122026
+                CPPrintNomorAntrian(posTransaction);
+                //END
 			}
 
             //pay the CPIZONEPRABAYAR TOKEN - 06012026 - Yonathan
@@ -1965,6 +1969,154 @@ namespace Microsoft.Dynamics.Retail.Pos.TransactionTriggers
 //                //++id
 //            }
 		}
+
+        //START CPNOMORANTRIAN - Yonathan 04122026
+        private const int CP_NOMORANTRIAN_DUMMY = 7;
+
+        /// <summary>
+        /// After the transaction is committed and the receipt printed: if it has at least one KIT item,
+        /// get the queue number (reuse the stored one if any), save it, then print the queue number slip
+        /// and the Food Prep Slip via APIAccess.CPNomorAntrianPrint. Never throws; the transaction is already saved.
+        /// </summary>
+        private void CPPrintNomorAntrian(IPosTransaction posTransaction)
+        {
+            RetailTransaction trans = posTransaction as RetailTransaction;
+            if (trans == null || trans.EntryStatus != PosTransaction.TransactionStatus.Normal)
+            {
+                return;
+            }
+
+            try
+            {
+                SqlConnection connection = ApplicationSettings.Database.LocalConnection;
+                string dataAreaId = ApplicationSettings.Database.DATAAREAID;
+
+                List<APIAccess.CPNomorAntrianPrint.KitLine> kitLines = new List<APIAccess.CPNomorAntrianPrint.KitLine>();
+                foreach (SaleLineItem line in trans.SaleItems)
+                {
+                    if (line.Voided || line.Quantity <= 0 || string.IsNullOrEmpty(line.ItemId))
+                    {
+                        continue;
+                    }
+
+                    if (APIAccess.CPNomorAntrianPrint.IsKitItem(connection, line.ItemId, dataAreaId))
+                    {
+                        APIAccess.CPNomorAntrianPrint.KitLine kitLine = new APIAccess.CPNomorAntrianPrint.KitLine();
+                        kitLine.Qty = line.Quantity;
+                        kitLine.Name = line.Description;
+                        kitLines.Add(kitLine);
+                    }
+                }
+
+                if (kitLines.Count == 0)
+                {
+                    return; // no KIT: standard receipt only
+                }
+
+                // already stored (retry) -> reuse, no new number
+                int nomor = APIAccess.CPNomorAntrianPrint.GetNomorAntrianLocal(connection, trans.TransactionId, trans.StoreId, trans.TerminalId, dataAreaId);
+                if (nomor == 0)
+                {
+                    nomor = CPRequestNomorAntrian(trans);
+                    if (nomor <= 0)
+                    {
+                        Application.Services.Dialog.ShowMessage("Nomor antrian gagal diambil.", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                    CPSaveNomorAntrian(trans, nomor);
+                }
+
+                APIAccess.CPNomorAntrianPrint.PrintAll(nomor, trans.BeginDateTime, kitLines,
+                    delegate(string text) { Application.Services.Peripherals.Printer.PrintReceipt(text); });
+            }
+            catch (Exception ex)
+            {
+                LSRetailPosis.ApplicationExceptionHandler.HandleException(this.ToString(), ex);
+            }
+        }
+
+        /// <summary>
+        /// Gets the queue number for this KIT transaction.
+        /// TEMPORARY: fixed at 7 until the queue number API is available.
+        /// </summary>
+        private int CPRequestNomorAntrian(RetailTransaction trans)
+        {
+            // TODO CPNOMORANTRIAN (API not built yet): get the number from the API.
+            // string url = new APIAccess.APIAccessClass().getURLAPIByFuncName("GetNomorAntrian");
+            // var response = APIAccess.APIFunction.NomorAntrianAPI.getNomorAntrian(
+            //                    url, ApplicationSettings.Database.DATAAREAID,
+            //                    trans.StoreId, trans.TerminalId, trans.TransactionId);
+            // if (response == null || response.error) return 0;
+            // return response.nomor;
+
+            ApplicationLog.Log("TransactionTriggers.CPRequestNomorAntrian",
+                "DUMMY nomor antrian " + CP_NOMORANTRIAN_DUMMY + " for " + trans.TransactionId, LogTraceLevel.Trace);
+            return CP_NOMORANTRIAN_DUMMY;
+        }
+
+        /// <summary>
+        /// After commit: store the transaction's queue number locally and send it to the API.
+        /// The local save makes Show Journal reprint use the same number.
+        /// </summary>
+        private void CPSaveNomorAntrian(RetailTransaction trans, int nomor)
+        {
+            CPSaveNomorAntrianLocal(trans, nomor);
+            CPSaveNomorAntrianApi(trans, nomor);
+        }
+
+        /// <summary>Placeholder: tell the API the number was used, so it can advance NextNumber.</summary>
+        private void CPSaveNomorAntrianApi(RetailTransaction trans, int nomor)
+        {
+            // TODO CPNOMORANTRIAN (API not built yet):
+            // string url = new APIAccess.APIAccessClass().getURLAPIByFuncName("SaveNomorAntrian");
+            // APIAccess.APIFunction.NomorAntrianAPI.saveNomorAntrian(
+            //     url, ApplicationSettings.Database.DATAAREAID,
+            //     trans.StoreId, trans.TerminalId, trans.TransactionId, nomor);
+            // Failure here must not block printing: log only.
+
+            ApplicationLog.Log("TransactionTriggers.CPSaveNomorAntrianApi",
+                "PLACEHOLDER save nomor antrian " + nomor + " for " + trans.TransactionId, LogTraceLevel.Trace);
+        }
+
+        private void CPSaveNomorAntrianLocal(RetailTransaction trans, int nomor)
+        {
+            SqlConnection connection = ApplicationSettings.Database.LocalConnection;
+            string query = @"UPDATE ax.CPRETAILTRANSACTIONTABLEEXT SET CP_ANTRIAN = @CP_ANTRIAN
+                             WHERE TRANSACTIONID = @TRANSACTIONID AND STORE = @STORE
+                               AND TERMINAL = @TERMINAL AND DATAAREAID = @DATAAREAID;
+                             IF @@ROWCOUNT = 0
+                                 INSERT INTO ax.CPRETAILTRANSACTIONTABLEEXT
+                                     (RECEIPTID, STORE, TERMINAL, TRANSACTIONID, TRANSDATE, CP_ANTRIAN, DATAAREAID, PARTITION)
+                                 VALUES
+                                     (@RECEIPTID, @STORE, @TERMINAL, @TRANSACTIONID, @TRANSDATE, @CP_ANTRIAN, @DATAAREAID, 1);";
+            try
+            {
+                if (connection.State != ConnectionState.Open)
+                {
+                    connection.Open();
+                }
+
+                using (SqlCommand cmd = new SqlCommand(query, connection))
+                {
+                    cmd.Parameters.AddWithValue("@CP_ANTRIAN", nomor);
+                    cmd.Parameters.AddWithValue("@RECEIPTID", trans.ReceiptId ?? string.Empty);
+                    cmd.Parameters.AddWithValue("@STORE", trans.StoreId);
+                    cmd.Parameters.AddWithValue("@TERMINAL", trans.TerminalId);
+                    cmd.Parameters.AddWithValue("@TRANSACTIONID", trans.TransactionId);
+                    cmd.Parameters.AddWithValue("@TRANSDATE", trans.BeginDateTime.Date);
+                    cmd.Parameters.AddWithValue("@DATAAREAID", ApplicationSettings.Database.DATAAREAID);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            finally
+            {
+                if (connection.State != ConnectionState.Closed)
+                {
+                    connection.Close();
+                }
+            }
+        }
+        //END
 
         private void writeDPPTransExtended(IPosTransaction posTransaction)
         {

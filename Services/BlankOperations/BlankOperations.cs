@@ -1978,12 +1978,13 @@ namespace Microsoft.Dynamics.Retail.Pos.BlankOperations
                         ((IBlankOperationInfoV2)operationInfo).OperationHandled = true;
                         break;
                     }
-                     case "PromoDiscNew": //for reprint last transaction BCA 30/03/2023 Yonathan
+                     case "PromoDiscNew": // Promo Discount (New) - Yonathan 03122026
                     {
-                        CP_PROMODISCNEW.CP_PromoDiscNew promoDiscNew = new CP_PromoDiscNew(posTransaction, Application, "","");
-
-                        promoDiscNew.ShowDialog();
-                         
+                        using (CP_PROMODISCNEW.CP_PromoDiscNew promoDiscNew = new CP_PromoDiscNew(posTransaction, Application, "", ""))
+                        {
+                            if (!promoDiscNew.BlockIfPaymentPromoApplied())   // spec 11.6: payment promo already applied
+                                promoDiscNew.ShowDialog();
+                        }
                         break;
                     }
                     // case "109":
