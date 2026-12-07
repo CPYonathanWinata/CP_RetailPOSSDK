@@ -381,7 +381,9 @@ namespace Microsoft.Dynamics.Retail.Pos.Printing
                             return Printing.InternalApplication.Services.Rounding.Round(theTransaction.TaxAmount, theTransaction.StoreCurrencyCode, true);
                             }
                         case "SUMTOTALDISCOUNT":
-                            return Printing.InternalApplication.Services.Rounding.Round(theTransaction.TotalDiscount, theTransaction.StoreCurrencyCode, true) == "0" ? "" : Printing.InternalApplication.Services.Rounding.Round(theTransaction.TotalDiscount, theTransaction.StoreCurrencyCode, true);
+                            // show the total discount as a deduction ("-10.000") - Yonathan 07122026
+                            string sumTotalDisc = Printing.InternalApplication.Services.Rounding.Round(theTransaction.TotalDiscount, theTransaction.StoreCurrencyCode, true);
+                            return sumTotalDisc == "0" ? "" : "-" + sumTotalDisc;
                         case "SUMLINEDISCOUNT":
                             return Printing.InternalApplication.Services.Rounding.Round(theTransaction.LineDiscount, theTransaction.StoreCurrencyCode, true);
                         case "SUMALLDISCOUNT":
@@ -691,6 +693,9 @@ namespace Microsoft.Dynamics.Retail.Pos.Printing
                                 }                                 
                                 return promoNameDisc;
                             }
+                            // CP_PromoDiscNew payment promo: Comment = promo id of a DISCOUNTTYPE 1 journal - Yonathan 04122026
+                            if (theTransaction.TotalDiscount != 0 && isCPPromoDiscPayment(theTransaction.Comment))
+                                return "Promo Discount Payment";
                             return string.Empty;
                             //end
                         //add by yonathan to invclude invoiceid 10092024
@@ -1786,6 +1791,36 @@ namespace Microsoft.Dynamics.Retail.Pos.Printing
             containerArray = Printing.InternalApplication.TransactionServices.InvokeExtension("getInvoiceSalesOrder", _salesId); 
             //end
             //return invoiceId;
+        }
+
+        // True when promoId is a payment promo of CP_PromoDiscNew (CPPROMODISCOUNTHEADER.DISCOUNTTYPE = 1). - Yonathan 04122026
+        // A DB error only hides the label, it never stops the receipt.
+        private bool isCPPromoDiscPayment(string promoId)
+        {
+            if (string.IsNullOrEmpty(promoId)) return false;
+
+            SqlConnection connection = LSRetailPosis.Settings.ApplicationSettings.Database.LocalConnection;
+            try
+            {
+                using (SqlCommand command = new SqlCommand(
+                    "SELECT TOP 1 1 FROM ax.CPPROMODISCOUNTHEADER WHERE PROMOID = @PROMOID AND DATAAREAID = @DATAAREAID AND DISCOUNTTYPE = 1",
+                    connection))
+                {
+                    command.Parameters.AddWithValue("@PROMOID", promoId);
+                    command.Parameters.AddWithValue("@DATAAREAID", LSRetailPosis.Settings.ApplicationSettings.Database.DATAAREAID);
+                    if (connection.State != ConnectionState.Open) connection.Open();
+                    return command.ExecuteScalar() != null;
+                }
+            }
+            catch (Exception ex)
+            {
+                LSRetailPosis.ApplicationLog.Log("FormModulation", "isCPPromoDiscPayment: " + ex.Message, LSRetailPosis.LogTraceLevel.Error);
+                return false;
+            }
+            finally
+            {
+                if (connection.State != ConnectionState.Closed) connection.Close();
+            }
         }
 
         private string checkDiscPayment(string infocodeId)
