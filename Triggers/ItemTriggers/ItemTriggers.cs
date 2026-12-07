@@ -326,8 +326,6 @@ namespace Microsoft.Dynamics.Retail.Pos.ItemTriggers
                     connection.Close();
                 }
             }
-            }*/
-             
         }
         //END
 
