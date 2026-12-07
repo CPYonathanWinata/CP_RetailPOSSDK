@@ -1987,6 +1987,9 @@ namespace Microsoft.Dynamics.Retail.Pos.BlankOperations
                         }
                         break;
                     }
+                case "TestAuto": //Test: show today's date and current database name
+                    TestAuto();
+                    break;
                     // case "109":
                     //{
                     //     try
@@ -2287,6 +2290,16 @@ namespace Microsoft.Dynamics.Retail.Pos.BlankOperations
 
                 }
             }
+        }
+
+        private void TestAuto()
+        {
+            SqlConnection connection = LSRetailPosis.Settings.ApplicationSettings.Database.LocalConnection;
+            string message = string.Format("Today's date : {0}\nDatabase       : {1}",
+                DateTime.Today.ToString("dd/MM/yyyy"),
+                connection.Database);
+
+            ShowMsgBoxInformation(message);
         }
 
         private void checkB2bCust(string _custId)
